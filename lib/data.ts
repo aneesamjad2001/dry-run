@@ -55,6 +55,7 @@ export class UserError extends Error {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAILY_DATE_LIMIT = 8; // dry runs a person can start per day; keeps model spend bounded
 export const DAILY_BUILD_LIMIT = 12; // smart-model calls on the interview per day: each follow-up round and each clone build takes one
+const DAILY_NIGHT_LIMIT = 12; // Match Night rooms a person can open per day, counted apart from their own dry runs
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -131,7 +132,7 @@ export async function listDemoPeople(): Promise<PublicPerson[]> {
 // Starting dry runs
 
 /** Takes one unit of today's quota atomically (see the quotas migration). */
-export async function takeQuota(userId: string, kind: "builds" | "dates", max: number, message: string) {
+export async function takeQuota(userId: string, kind: "builds" | "dates" | "nights", max: number, message: string) {
   const { data, error } = await db().rpc("take_quota", { p_user: userId, p_kind: kind, p_max: max });
   if (error) throw new Error(error.message);
   if (data !== true) throw new UserError(message, 429);
@@ -410,7 +411,7 @@ async function nightMembers(nightId: string): Promise<MemberRow[]> {
 }
 
 export async function createNight(me: ProfileRow, name: string): Promise<string> {
-  await checkDailyLimit(me.user_id);
+  await takeQuota(me.user_id, "nights", DAILY_NIGHT_LIMIT, "You've opened a lot of rooms today. Try again tomorrow.");
   for (let attempt = 0; attempt < 4; attempt++) {
     const code = Array.from(randomBytes(5), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("");
     const res = await db().from("nights").insert({ code, host: me.user_id, name: name.slice(0, 60) }).select("code").maybeSingle();

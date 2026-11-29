@@ -109,5 +109,5 @@ profiles and contact info never reach another person's browser.
 ## Safety and cost
 
 - Keys live in env vars only; `.env*` is git-ignored, and agents are denied reading it (`.claude/settings.json`).
-- Each person can start at most 8 dry runs per 24 hours.
+- Each person can start at most 8 dry runs and open at most 12 Match Night rooms per day.
 - Models run on AI Gateway's free monthly credit (free-tier models only; buying credits would move the team to the paid tier).
