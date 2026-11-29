@@ -4,6 +4,7 @@ import { listDemoPeople, listMyDates, photoUrl } from "@/lib/data";
 import { StartPanel } from "@/components/StartPanel";
 import { DeleteClone } from "@/components/DeleteClone";
 import { PhotoPicker } from "@/components/PhotoPicker";
+import { NightStart } from "@/components/NightStart";
 import { Avatar, DemoTag } from "@/components/Avatar";
 
 export const metadata = { title: "My dry runs" };
@@ -27,6 +28,8 @@ export default async function Home() {
       </section>
 
       <StartPanel demos={demos} />
+
+      <NightStart />
 
       {dates.length > 0 && (
         <section>

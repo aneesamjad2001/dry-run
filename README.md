@@ -47,6 +47,21 @@ a dog" when its person had only said a partner must love dogs.)
 Each clone is a separate call, so neither can read the other's profile. The judge only
 sees what both people can watch anyway, so the report can't leak a private profile.
 
+### Match Night (`lib/matching.ts`)
+
+For a room of people who are together in person. Everyone joins with a five-character
+code and can say who they'd like to meet (skippable; skipped means everyone). When the
+host closes the room:
+
+1. A matchmaker call orders the others for each person from the clone profiles,
+   dealbreakers first. It returns labels only, and the order is never shown to anyone.
+2. The room is split in two so that as many mutually open pairs as possible cross the
+   split, and **Gale-Shapley** pairs the two sides. Anyone left over goes round again.
+3. Each pair gets an ordinary dry run. You see only your own pair.
+
+The result is stable across the split: no two people on opposite sides would both
+rather have each other. It is one model call per person, at most 24 people a room.
+
 ### Evals
 
 ```
@@ -89,7 +104,7 @@ profiles and contact info never reach another person's browser.
 3. In the Supabase SQL editor, run the files in `supabase/migrations/` in order.
 4. `npm run dev`, then open http://localhost:3000
 
-`npm test` runs the unit tests (no API calls).
+`npm test` runs the unit tests (no API calls), including Gale-Shapley stability on 200 random rooms.
 
 ## Safety and cost
 

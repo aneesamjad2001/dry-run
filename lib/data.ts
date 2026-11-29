@@ -4,6 +4,7 @@ import { db } from "./db";
 import {
   actionAt,
   openingEvent,
+  rankCandidates,
   runStep,
   TOTAL_STEPS,
   type CloneProfile,
@@ -12,6 +13,7 @@ import {
   type Report,
 } from "./engine";
 import type { StoredAnswer } from "./questions";
+import { matchRoom, mutual, type Prefs, type Seeker } from "./matching";
 
 // Everything that reads or writes the database goes through here, and every function
 // that returns data to a person returns ONLY what that person may see: never another
@@ -359,4 +361,164 @@ export async function answerMeet(id: string, userId: string, yes: boolean): Prom
   const rows = check(await db().from("dates").update({ [col]: yes }).eq("id", d.id).is(col, null).select("*")) as DateRow[];
   if (!rows.length) throw new UserError("You've already answered.", 409);
   return toView(rows[0], userId);
+}
+
+// ---------------------------------------------------------------------------
+// Match Night: a room people join in person with a code. The host closes it, everyone's
+// clone profile is used to order the others (privately), Gale-Shapley pairs the room,
+// and each pair gets an ordinary dry run. See lib/matching.ts.
+
+const MAX_NIGHT_PEOPLE = 24; // also bounds the model calls a night can make: one per person
+const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L to misread
+const NIGHT_CODE = /^[A-Z2-9]{5}$/;
+
+type NightRow = { id: string; code: string; host: string; name: string; status: "open" | "matching" | "matched" };
+type MemberRow = {
+  user_id: string;
+  i_am: Seeker["iAm"];
+  open_to: Seeker["openTo"];
+  ranking: string[] | null;
+  partner: string | null;
+  date_id: string | null;
+};
+type Face = { name: string; photo: string | null };
+
+export type NightView = {
+  code: string;
+  name: string;
+  status: NightRow["status"];
+  hostName: string;
+  isHost: boolean;
+  joined: boolean;
+  people: (Face & { me: boolean })[]; // who is in the room: first names and photos only
+  ranked: number; // while matching: how many people have been read so far
+  pair: (Face & { dateId: string }) | null; // mine, once matched
+  pairsMade: number | null; // a count only: nobody sees who else was paired with whom
+};
+
+export const cleanNightCode = (raw: string) => raw.trim().toUpperCase();
+
+async function getNight(code: string): Promise<NightRow | null> {
+  if (!NIGHT_CODE.test(code)) return null;
+  return check(await db().from("nights").select("id, code, host, name, status").eq("code", code).maybeSingle()) as NightRow | null;
+}
+
+async function nightMembers(nightId: string): Promise<MemberRow[]> {
+  return check(
+    await db().from("night_members").select("user_id, i_am, open_to, ranking, partner, date_id").eq("night_id", nightId).order("joined_at"),
+  ) as MemberRow[];
+}
+
+export async function createNight(me: ProfileRow, name: string): Promise<string> {
+  await checkDailyLimit(me.user_id);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const code = Array.from(randomBytes(5), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("");
+    const res = await db().from("nights").insert({ code, host: me.user_id, name: name.slice(0, 60) }).select("code").maybeSingle();
+    if (!res.error && res.data) return code;
+    if (res.error && res.error.code !== "23505") throw new Error(res.error.message); // 23505: that code is taken, try another
+  }
+  throw new UserError("Couldn't open a room. Try again.", 503);
+}
+
+export async function getNightView(code: string, userId: string): Promise<NightView | null> {
+  const night = await getNight(code);
+  if (!night) return null;
+  const members = await nightMembers(night.id);
+  const ids = [...new Set([night.host, ...members.map((m) => m.user_id)])];
+  const rows = check(await db().from("profiles").select("user_id, name, is_demo, photo_key").in("user_id", ids)) as Pick<
+    ProfileRow,
+    "user_id" | "name" | "is_demo" | "photo_key"
+  >[];
+  const face = (id: string): Face => {
+    const p = rows.find((r) => r.user_id === id);
+    return { name: p?.name ?? "Someone", photo: p ? photoUrl(p) : null };
+  };
+  const me = members.find((m) => m.user_id === userId);
+  return {
+    code: night.code,
+    name: night.name,
+    status: night.status,
+    hostName: face(night.host).name,
+    isHost: night.host === userId,
+    joined: !!me,
+    people: members.map((m) => ({ ...face(m.user_id), me: m.user_id === userId })),
+    ranked: members.filter((m) => m.ranking).length,
+    pair: night.status === "matched" && me?.partner && me.date_id ? { ...face(me.partner), dateId: me.date_id } : null,
+    pairsMade: night.status === "matched" ? members.filter((m) => m.partner).length / 2 : null,
+  };
+}
+
+export async function joinNight(code: string, me: ProfileRow, iAm: unknown, openTo: unknown): Promise<void> {
+  const night = await getNight(code);
+  if (!night) throw new UserError("That code doesn't match a Match Night.", 404);
+  if (night.status !== "open") throw new UserError("This Match Night has already started.", 409);
+  const members = await nightMembers(night.id);
+  if (members.length >= MAX_NIGHT_PEOPLE && !members.some((m) => m.user_id === me.user_id)) throw new UserError("This room is full.", 409);
+  check(
+    await db().from("night_members").upsert({
+      night_id: night.id,
+      user_id: me.user_id,
+      i_am: iAm === "woman" || iAm === "man" || iAm === "nonbinary" ? iAm : null,
+      open_to: openTo === "women" || openTo === "men" ? openTo : "everyone",
+    }),
+  );
+}
+
+export async function leaveNight(code: string, userId: string): Promise<void> {
+  const night = await getNight(code);
+  if (!night || night.status !== "open") throw new UserError("The pairs are already being made.", 409);
+  check(await db().from("night_members").delete().eq("night_id", night.id).eq("user_id", userId));
+}
+
+/**
+ * The host's browser calls this until the night is matched. Each call does one thing:
+ * close the room, read one more person (one model call), or publish the pairs.
+ */
+export async function stepNight(code: string, userId: string): Promise<void> {
+  const night = await getNight(code);
+  if (!night) throw new UserError("That code doesn't match a Match Night.", 404);
+  if (night.host !== userId) throw new UserError("Only the host can start the matching.", 403);
+  if (night.status === "matched") return;
+
+  const members = await nightMembers(night.id);
+  if (night.status === "open") {
+    if (members.length < 2) throw new UserError("You need at least two people in the room.");
+    check(await db().from("nights").update({ status: "matching" }).eq("id", night.id).eq("status", "open"));
+    return;
+  }
+
+  const seekers: Seeker[] = members.map((m) => ({ id: m.user_id, iAm: m.i_am, openTo: m.open_to }));
+  const next = members.find((m) => !m.ranking);
+  if (next) {
+    const self = seekers.find((x) => x.id === next.user_id)!;
+    const others = seekers.filter((x) => mutual(self, x));
+    const rows = check(await db().from("profiles").select("user_id, name, clone").in("user_id", [self.id, ...others.map((o) => o.id)])) as Pick<
+      ProfileRow,
+      "user_id" | "name" | "clone"
+    >[];
+    const person = (id: string): Person | null => {
+      const p = rows.find((r) => r.user_id === id);
+      return p ? { name: p.name, profile: p.clone } : null;
+    };
+    const me = person(self.id);
+    const candidates = others.flatMap((o) => {
+      const p = person(o.id);
+      return p ? [{ key: o.id, person: p }] : [];
+    });
+    const ranking = me ? await rankCandidates(me, candidates) : [];
+    check(await db().from("night_members").update({ ranking }).eq("night_id", night.id).eq("user_id", self.id).is("ranking", null));
+    return;
+  }
+
+  // Everyone has been read: pair the room and start a dry run for each pair.
+  const prefs: Prefs = Object.fromEntries(members.map((m) => [m.user_id, m.ranking ?? []]));
+  const { pairs } = matchRoom(seekers, prefs);
+  const names = check(await db().from("profiles").select("user_id, name").in("user_id", pairs.flat().length ? pairs.flat() : [""])) as {
+    user_id: string;
+    name: string;
+  }[];
+  const nameOf = (id: string) => names.find((n) => n.user_id === id)?.name ?? "Someone";
+  const payload = pairs.map(([a, b]) => ({ a, b, events: [openingEvent(nameOf(a), nameOf(b))] }));
+  const { error } = await db().rpc("finish_night", { p_night: night.id, p_pairs: payload });
+  if (error) throw new Error(error.message);
 }

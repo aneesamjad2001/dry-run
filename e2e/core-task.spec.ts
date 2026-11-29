@@ -10,6 +10,8 @@ import { ALEX, SAM } from "./users";
 
 const SHOTS = "test-results/screens";
 const DATE_TIMEOUT = 10 * 60_000;
+// An 8x8 red PNG: enough for the photo picker to crop, shrink and upload.
+const TINY_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EeWGFTEMLQkAS1VaATTh6jYAAAAASUVORK5CYII=";
 
 async function signIn(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
@@ -155,4 +157,49 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   // Sam's page polls, so it shows Alex's contact without a reload.
   await expect(sam.getByText("@alex.runs on Instagram")).toBeVisible({ timeout: 30_000 });
   await sam.screenshot({ path: `${SHOTS}/4-sam-contact.png`, fullPage: true });
+
+  // ---- 5. Alex adds a photo -----------------------------------------------------------------
+  await alex.goto("/home");
+  await alex.getByLabel("Choose a photo").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from(TINY_PNG, "base64") });
+  await expect(alex.getByText("Your photo")).toBeVisible();
+  await alex.screenshot({ path: `${SHOTS}/5-alex-photo.png`, fullPage: true });
+
+  // ---- 6. Match Night: Alex hosts a room, Sam joins with the code, the room is paired ------
+  await alex.getByRole("button", { name: "Host one" }).click();
+  await alex.waitForURL(/\/night\/[A-Z2-9]{5}$/);
+  const code = alex.url().slice(-5);
+  await alex.getByRole("button", { name: "I'm in" }).click();
+  await expect(alex.getByText("Alex (you)")).toBeVisible();
+
+  await sam.goto("/home");
+  await sam.getByLabel("Match Night code").fill(code.toLowerCase()); // typed in lower case on purpose
+  await sam.getByRole("button", { name: "Join", exact: true }).click();
+  await sam.waitForURL(/\/night\//);
+  // Click until it sticks: the first click can land before the page is interactive.
+  const nonbinary = sam.getByRole("button", { name: "Nonbinary" });
+  await expect(async () => {
+    await nonbinary.click();
+    await expect(nonbinary).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass();
+  await sam.screenshot({ path: `${SHOTS}/6-sam-1-join.png`, fullPage: true });
+  await sam.getByRole("button", { name: "I'm in" }).click();
+  await expect(sam.getByText("Sam (you)")).toBeVisible();
+
+  // Alex's room polls, so Sam shows up without a reload.
+  await expect(alex.getByRole("listitem").filter({ hasText: "Sam" })).toBeVisible({ timeout: 15_000 });
+  await alex.screenshot({ path: `${SHOTS}/6-alex-2-room.png`, fullPage: true });
+  await alex.getByRole("button", { name: "Close the room and pair everyone" }).click();
+
+  await expect(alex.getByText("your clone is going on a first date with")).toBeVisible({ timeout: 180_000 });
+  await expect(alex.getByText("Sam", { exact: true })).toBeVisible();
+  await alex.screenshot({ path: `${SHOTS}/6-alex-3-pair.png`, fullPage: true });
+  await expect(sam.getByText("your clone is going on a first date with")).toBeVisible({ timeout: 30_000 }); // Sam's room polls too
+  await expect(sam.getByRole("link", { name: "Watch the date" })).toBeVisible();
+  await sam.screenshot({ path: `${SHOTS}/6-sam-3-pair.png`, fullPage: true });
+
+  // The pair is an ordinary dry run.
+  await sam.getByRole("link", { name: "Watch the date" }).click();
+  await sam.waitForURL(/\/dates\//);
+  await expect(sam.getByText("Your clone").first()).toBeVisible({ timeout: 120_000 });
+  await sam.screenshot({ path: `${SHOTS}/6-sam-4-date.png`, fullPage: true });
 });
