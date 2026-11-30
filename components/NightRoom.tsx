@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Avatar } from "./Avatar";
+import { JoinQr } from "./JoinQr";
 import type { NightView } from "@/lib/data";
 
 // One Match Night room. Everyone in it sees who else is here; the host closes the room,
@@ -20,8 +21,19 @@ const OPEN_TO = [
   { value: "men", label: "Men" },
 ];
 
+// This site's address, known only in the browser (empty while the server renders).
+const noSubscribe = () => () => {};
+const useOrigin = () =>
+  useSyncExternalStore(
+    noSubscribe,
+    () => window.location.origin,
+    () => "",
+  );
+
 export function NightRoom({ initial }: { initial: NightView }) {
   const [night, setNight] = useState(initial);
+  const [offline, setOffline] = useState(false); // the room stopped answering: what's on screen may be old
+  const origin = useOrigin();
   const [iAm, setIAm] = useState("");
   const [openTo, setOpenTo] = useState("everyone");
   const [busy, setBusy] = useState(false);
@@ -68,9 +80,10 @@ export function NightRoom({ initial }: { initial: NightView }) {
         }
         if (cancelled) return;
         if (r.status === 429 && r.data.retryAfter) {
-          // The free models are busy. Wait and carry on; this isn't an error.
+          // The free models are busy. Wait and carry on; this isn't an error. A few random
+          // extra seconds, so everything that is waiting doesn't retry at the same moment.
           setPause(r.data.error ?? null);
-          await new Promise((done) => setTimeout(done, r.data.retryAfter! * 1000));
+          await new Promise((done) => setTimeout(done, (r.data.retryAfter! + Math.random() * 8) * 1000));
           setPause(null);
           continue;
         }
@@ -91,9 +104,16 @@ export function NightRoom({ initial }: { initial: NightView }) {
   const watching = night.status === "open" || (night.status === "matching" && !night.isHost);
   useEffect(() => {
     if (!watching) return;
+    let misses = 0;
     const t = setInterval(async () => {
       const res = await fetch(url).catch(() => null);
-      if (res?.ok) setNight(await res.json());
+      if (res?.ok) {
+        misses = 0;
+        setOffline(false);
+        setNight(await res.json());
+      } else if (++misses >= 3) {
+        setOffline(true); // about ten seconds without an answer: say so instead of looking frozen
+      }
     }, 3000);
     return () => clearInterval(t);
   }, [watching, url]);
@@ -110,8 +130,22 @@ export function NightRoom({ initial }: { initial: NightView }) {
 
       {night.status === "open" && (
         <section className="rounded-2xl border border-accent/40 bg-card p-6 text-center shadow-card">
-          <p className="text-sm text-muted">To join, go to Dry Run and type this code</p>
-          <p className="mt-2 font-serif text-6xl tracking-[0.2em]">{night.code}</p>
+          {/* Once you're in, your screen is what the next person scans. */}
+          {(night.isHost || night.joined) && origin ? (
+            <>
+              <p className="text-sm text-muted">To join, point your phone&apos;s camera here</p>
+              <div className="mt-3 flex justify-center">
+                <JoinQr url={`${origin}/night/${night.code}`} />
+              </div>
+              <p className="mt-4 text-sm text-muted">
+                or go to <span className="font-medium text-fg">{origin.replace(/^https?:\/\//, "")}</span> and type this code
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">To join, go to Dry Run and type this code</p>
+          )}
+          {/* The left padding balances the spacing after the last letter, so the code sits centred. */}
+          <p className="mt-2 pl-[0.2em] font-serif text-5xl tracking-[0.2em] sm:text-6xl">{night.code}</p>
         </section>
       )}
 
@@ -119,7 +153,7 @@ export function NightRoom({ initial }: { initial: NightView }) {
         <section className="rounded-2xl border border-line bg-card p-6">
           <h2 className="font-serif text-3xl">Join the room</h2>
           <p className="mt-1 text-muted">
-            When {night.isHost ? "you close" : `${night.hostName} closes`} the room, everyone here is paired up and each pair&apos;s clones go on a first date.
+            When {night.isHost ? "you close" : `${night.hostName} closes`} the room, we pair up the people in it and each pair&apos;s clones go on a first date.
           </p>
           <fieldset className="mt-6">
             <legend className="font-medium">I am…</legend>
@@ -168,8 +202,12 @@ export function NightRoom({ initial }: { initial: NightView }) {
           <div className="mx-auto mt-4 h-2 max-w-xs overflow-hidden rounded-full bg-soft">
             <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${count ? Math.round((100 * night.ranked) / count) : 0}%` }} />
           </div>
-          {pause && <p className="mt-4 text-sm text-muted">{pause} Carrying on in a moment.</p>}
-          {night.isHost && <p className="mt-4 text-sm text-muted">Keep this tab open until the pairs are made.</p>}
+          {pause && <p className="mt-4 text-sm text-muted">{pause}</p>}
+          <p className="mt-4 text-sm text-muted">
+            {night.isHost
+              ? "Keep this page open until the pairs are made. If you leave, come back to this room to carry on."
+              : `${night.hostName} is making the pairs. If this stops moving, ask them to open this room again.`}
+          </p>
         </section>
       )}
 
@@ -192,7 +230,7 @@ export function NightRoom({ initial }: { initial: NightView }) {
           <h2 className="font-serif text-3xl">{night.joined ? "No pair for you this round" : "The pairs are made"}</h2>
           <p className="mt-2 text-muted">
             {night.joined
-              ? "The room didn't split evenly this time. It says nothing about you. Try a dry run with a demo person, or join the next round."
+              ? "It happens when the numbers don't work out, and it says nothing about you. Try a dry run with a demo person, or join the next round."
               : `${night.pairsMade} ${night.pairsMade === 1 ? "pair is" : "pairs are"} watching their clones' first dates.`}
           </p>
           <Link href="/home" className="btn btn-ghost mt-5">
@@ -222,6 +260,12 @@ export function NightRoom({ initial }: { initial: NightView }) {
             </button>
           )}
         </div>
+      )}
+
+      {offline && watching && (
+        <p role="status" className="rounded-2xl bg-soft px-5 py-4 text-sm text-muted">
+          Having trouble checking for updates. We&apos;ll keep trying; check your connection if this stays.
+        </p>
       )}
 
       {night.status !== "matched" && (

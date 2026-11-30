@@ -41,7 +41,7 @@ export function NightStart() {
         </label>
         <input
           id="night-code"
-          className="field tracking-widest uppercase sm:w-48"
+          className="field min-w-0 tracking-widest uppercase sm:w-48"
           placeholder="CODE"
           maxLength={5}
           autoCapitalize="characters"
@@ -49,10 +49,11 @@ export function NightStart() {
           value={code}
           onChange={(e) => setCode(e.target.value)}
         />
-        <button className="btn btn-primary" disabled={busy}>
+        <button className="btn btn-primary shrink-0" disabled={busy}>
           Join
         </button>
-        <button type="button" className="btn btn-ghost sm:ml-auto" disabled={busy} onClick={host}>
+        {/* The code box takes the spare width; without these the label wrapped onto two lines. */}
+        <button type="button" className="btn btn-ghost shrink-0 whitespace-nowrap sm:ml-auto" disabled={busy} onClick={host}>
           {busy ? "Opening…" : "Host one"}
         </button>
       </form>

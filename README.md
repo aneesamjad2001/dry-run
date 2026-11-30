@@ -9,6 +9,8 @@ Design, Build, Ship (MPCS 51238), Autumn 2026 · Anees Amjad · Focus: **AI**
 
 **Live:** https://dry-run-eta.vercel.app (sign in with a @uchicago.edu email)
 
+**Watch a sample date, no sign-in:** https://dry-run-eta.vercel.app/sample
+
 ## The core task (v1)
 
 1. Sign in with a UChicago email.
@@ -20,6 +22,11 @@ Design, Build, Ship (MPCS 51238), Autumn 2026 · Anees Amjad · Focus: **AI**
 
 Photos are optional. If you add one, only the people you invite or do a dry run with can
 see it. The demo people have illustrated portraits.
+
+**The sample date (`/sample`)** is one real dry run between two made-up students, saved in
+`lib/sample.ts` and played back line by line with its report. It needs no sign-in and makes
+no model calls, so anyone can see what a dry run is in a minute, even when the free models
+are busy.
 
 ## How the AI works (`lib/engine.ts`)
 
@@ -37,21 +44,25 @@ All calls go through Vercel AI Gateway with the AI SDK, so the models are settin
 code: `DRYRUN_CLONE_MODEL` (fast, many short turns) and `DRYRUN_SMART_MODEL` (building the
 clone, director, judge). `npm run check` tests a model pair in a few calls.
 
-**Clones don't guess.** A clone only says what its person told it. Quick facts make the
-common dealbreaker topics certain, each clone asks about its own dealbreakers early, and
-every turn carries a private note listing what its profile is silent on. Asked about one
-of those, it says "ask me in person", and the judge lists it under "Still to find out"
+**Clones are told not to guess.** A clone works only from what its person told it. Quick
+facts make the common dealbreaker topics certain, each clone asks about its own
+dealbreakers early, and every turn carries a private note listing what its profile is
+silent on. When the other person's message asks about one of those topics, the note names
+that topic for that turn (`askedUnknown`): a general "don't guess" was not enough for
+small models, and naming the topic at the moment it is asked is what they follow. The
+clone then says "ask me in person", and the judge lists it under "Still to find out"
 instead of counting it as a match. (This came from TA feedback on v1: a clone said "I have
-a dog" when its person had only said a partner must love dogs.)
+a dog" when its person had only said a partner must love dogs.) Clones still add small-talk
+details now and then; the eval below measures how often.
 
 Each clone is a separate call, so neither can read the other's profile. The judge only
 sees what both people can watch anyway, so the report can't leak a private profile.
 
 ### Match Night (`lib/matching.ts`)
 
-For a room of people who are together in person. Everyone joins with a five-character
-code and can say who they'd like to meet (skippable; skipped means everyone). When the
-host closes the room:
+For a room of people who are together in person. Everyone joins by scanning the QR code
+on the host's screen, or by typing its five-character code, and can say who they'd like to
+meet (skippable; skipped means everyone). When the host closes the room:
 
 1. A matchmaker call orders the others for each person from the clone profiles,
    dealbreakers first. It returns labels only, and the order is never shown to anyone.
@@ -65,7 +76,7 @@ rather have each other. It is one model call per person, at most 24 people a roo
 ### Evals
 
 ```
-npm run eval            # all 10 test pairs
+npm run eval            # all 11 test pairs
 npm run eval -- kids    # one pair
 ```
 
@@ -76,9 +87,38 @@ faith, location, …). The eval scores the proposal's targets, plus one added in
 - **Honest disagreement:** both clones held their positions in scene 2 (target 70%)
 - **No made-up facts:** neither clone claimed something about its person that the profile doesn't say
 
-Latest full run (Nov 17, v1, free-tier models): **10/10 and 10/10**. The v2 prompts have
-only been run on two pairs so far (Nov 23); a full run is still to do. Politics is the flaky pair;
-see [docs/v2-plan.md](docs/v2-plan.md).
+Latest full run (Nov 30, the code that is live, all 11 pairs, free-tier models):
+
+| | Result | Target |
+|---|---|---|
+| Mismatch detection | **11/11** | 80% |
+| Honest disagreement | **11/11** | 70% |
+| No made-up facts | **5/11** | none set |
+
+The two proposal targets hold, politics included (it was the flaky pair in v1; see
+[docs/v2-plan.md](docs/v2-plan.md)). They are not a fixed 100%: in a second run that day,
+one of five reports missed its planted clash.
+
+The third does not hold yet. In 6 of the 11 dates a clone added a detail its profile
+doesn't have (8 of 132 lines), almost all small talk such as a favourite café or "chicago's
+been home". Each pair ran once and that grader is itself a model, so read 5/11 as rough.
+
+What did change on Nov 30 is the case that matters most, a question about a dealbreaker
+topic the profile is silent on. Before, Theo's clone answered "are you a dog person?" with
+a guess in four of the six saved dates where it was asked, and said "ask me in person" in
+one. Rewording the "don't guess" rules
+changed nothing (12 of 132 lines made up, before and after), so that wording was dropped.
+Naming the topic in the turn note at the moment it is asked did: in seven dates since, the
+clone answered the question with "ask me in person" every time (in one it still volunteered
+a guess later on), and six of the seven reports listed dogs under "Still to find out".
+
+`npm run rejudge -- scripts/out/<file>.json` re-runs only the judge on saved dates, so a
+change to the report is tested on the same conversations in a few minutes. The shorter
+"Ask each other" questions were checked this way: on 16 saved dates the planted clash was
+named 16 times (15 before), at 16 words a question instead of 34.
+
+**Load.** Five dry runs started at the same moment each finished in 120 to 174 seconds,
+against about 70 alone. A Match Night room of ten is five dates at once.
 
 `npm run e2e` runs the whole core task in a real browser as two new test students
 (Clerk test users, real model calls, ~3.5 minutes).

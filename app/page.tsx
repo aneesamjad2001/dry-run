@@ -43,6 +43,9 @@ export default async function Landing() {
             <Link href="/home" className="btn btn-primary">
               {signedIn ? "Go to my dry runs" : "Try a dry run"}
             </Link>
+            <Link href="/sample" className="btn btn-ghost">
+              Watch a sample date
+            </Link>
             <span className="text-sm text-muted">Free · about 5 minutes</span>
           </div>
           {!signedIn && (
@@ -111,11 +114,15 @@ export default async function Landing() {
           <h2 className="font-serif text-4xl">Why not just a compatibility quiz?</h2>
           <p className="mt-4">
             A quiz tells you whether you match <em>on paper</em>. But everyone says they&apos;re &ldquo;easygoing about money&rdquo; until a friend
-            invites you both on a $300 weekend. A dry run puts your clones in that moment and shows how it actually plays out.
+            invites you both on a $300 weekend. A dry run puts your clones in that moment and shows how it actually plays out.{" "}
+            <Link href="/sample" className="underline">
+              Watch one play out.
+            </Link>
           </p>
           <p className="mt-3">
-            Your clone never makes things up about you, either. If your date asks something you didn&apos;t tell it, it says &ldquo;ask me in
-            person&rdquo;, and the report lists what&apos;s still to find out.
+            Your clone works only from what you told it. If your date asks something you didn&apos;t, it&apos;s meant to say &ldquo;ask me in
+            person&rdquo;, and the report lists what&apos;s still to find out. It can still slip on small talk, which is why you get the whole
+            conversation and not just a verdict.
           </p>
           <p className="mt-3">
             And there&apos;s no score. Research says nobody can predict chemistry from a profile, so we don&apos;t pretend to. You get something to

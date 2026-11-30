@@ -170,7 +170,11 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   const code = alex.url().slice(-5);
   await alex.getByRole("button", { name: "I'm in" }).click();
   await expect(alex.getByText("Alex (you)")).toBeVisible();
+  // Alex's screen is now what the room scans to join.
+  await expect(alex.getByRole("img", { name: "QR code to join this room" })).toBeVisible();
 
+  // Sam joins on a phone, like most people in a room will.
+  await sam.setViewportSize({ width: 390, height: 844 });
   await sam.goto("/home");
   await sam.getByLabel("Match Night code").fill(code.toLowerCase()); // typed in lower case on purpose
   await sam.getByRole("button", { name: "Join", exact: true }).click();
@@ -184,6 +188,9 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   await sam.screenshot({ path: `${SHOTS}/6-sam-1-join.png`, fullPage: true });
   await sam.getByRole("button", { name: "I'm in" }).click();
   await expect(sam.getByText("Sam (you)")).toBeVisible();
+  await sam.screenshot({ path: `${SHOTS}/6-sam-2-room.png`, fullPage: true });
+  // Nothing in the room is wider than the phone.
+  expect(await sam.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   // Alex's room polls, so Sam shows up without a reload.
   await expect(alex.getByRole("listitem").filter({ hasText: "Sam" })).toBeVisible({ timeout: 15_000 });

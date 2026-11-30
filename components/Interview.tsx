@@ -162,7 +162,7 @@ export function Interview({ initial, next, isRedo }: { initial: Basics & { answe
           </Row>
         </div>
         <p className="mt-4 text-sm text-muted">
-          Your clone only says what&apos;s here. If your date asks about anything else, it says &ldquo;ask me in person&rdquo; instead of guessing.
+          Your clone works only from what&apos;s here. If your date asks about anything else, it&apos;s meant to say &ldquo;ask me in person&rdquo; rather than guess.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <button className="btn btn-primary" onClick={() => router.push(next ?? "/home")}>

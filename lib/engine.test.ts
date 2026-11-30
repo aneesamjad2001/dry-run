@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionAt, dropEcho, cloneMessages, cloneSystem, openingEvent, turnNote, unknownTopics, TOTAL_STEPS, type DateEvent } from "./engine.ts";
+import { actionAt, askedUnknown, dropEcho, cloneMessages, cloneSystem, openingEvent, turnNote, unknownTopics, TOTAL_STEPS, type DateEvent } from "./engine.ts";
 
 test("schedule: scene 1, director, scene 2 (B first), judge, done", () => {
   const kinds = Array.from({ length: TOTAL_STEPS + 1 }, (_, i) => {
@@ -99,6 +99,29 @@ test("every turn reminds a clone what its profile is silent on", () => {
   assert.match(note, /NOT in Lauren's profile:[^\]]*pets/);
   // Once they tap "I have a dog", it is no longer unknown.
   assert.ok(!unknownTopics({ ...lauren, facts: ["Has a dog and loves dogs."] }).some((u) => u.startsWith("pets")));
+});
+
+test("a question about something the profile is silent on gets its own reminder (the dogs pair in evals)", () => {
+  const theo = {
+    summary: "Third-year in anthropology.",
+    looking_for: "something real",
+    values: [],
+    dealbreakers: ["A partner who never wants to travel."],
+    conflict_style: "talks it out",
+    money: "spends on trips first",
+    interests: ["travel"],
+    facts: ["Eats everything, meat included."],
+    opinions: [],
+    voice: "v",
+    sample_lines: [],
+  };
+  const asked = "hey, so glad we're finally doing this. are you a big dog person?";
+  assert.equal(askedUnknown(theo, asked).length, 1);
+  assert.match(turnNote({ name: "Theo", profile: theo }, asked), /RIGHT NOW:[^\]]*pets[^\]]*ask in person/);
+  // Not a question, a topic the profile covers, or the first line of the date: no extra reminder.
+  assert.equal(askedUnknown(theo, "i have a dog and he's the best.").length, 0);
+  assert.equal(askedUnknown(theo, "do you eat meat?").length, 0);
+  assert.doesNotMatch(turnNote({ name: "Theo", profile: theo }), /RIGHT NOW/);
 });
 
 test("a clone that repeats the line it just heard keeps only its own answer (seen in evals)", () => {

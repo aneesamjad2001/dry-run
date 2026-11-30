@@ -38,8 +38,10 @@ export function DateRoom({ initial }: { initial: DateView }) {
         if (cancelled) return;
         if (res.status === 429 && data.retryAfter) {
           // Free-tier models are busy. Wait and carry on by ourselves; this isn't an error.
+          // A few random extra seconds, so dates that started together (a Match Night
+          // room) don't all retry at the same moment and collide again.
           setPause(data.error);
-          await new Promise((r) => setTimeout(r, data.retryAfter * 1000));
+          await new Promise((r) => setTimeout(r, (data.retryAfter + Math.random() * 8) * 1000));
           setPause(null);
           continue;
         }
@@ -65,8 +67,8 @@ export function DateRoom({ initial }: { initial: DateView }) {
   const waiting =
     view.status === "invited" || (view.status === "done" && view.myMeet === true && view.theirMeet === null && !view.them?.isDemo);
   const refresh = useCallback(async () => {
-    const res = await fetch(`/api/dates/${view.id}`);
-    if (res.ok) setView(await res.json());
+    const res = await fetch(`/api/dates/${view.id}`).catch(() => null); // offline: the next tick tries again
+    if (res?.ok) setView(await res.json());
   }, [view.id]);
   useEffect(() => {
     if (!waiting) return;
@@ -117,7 +119,7 @@ export function DateRoom({ initial }: { initial: DateView }) {
               </Bubble>
             ),
           )}
-          {view.status === "running" && !error && <Typing view={view} them={them} />}
+          {view.status === "running" && !error && !pause && <Typing view={view} them={them} />}
           {pause && (
             <p className="text-center text-sm text-muted" role="status">
               {pause}
@@ -141,7 +143,7 @@ export function DateRoom({ initial }: { initial: DateView }) {
         </div>
       )}
 
-      {view.report && <ReportCard view={view} them={them} />}
+      {view.report && <ReportCard report={view.report} title={`Before you meet ${them}`} />}
       {view.report && <Meet view={view} them={them} onChange={setView} />}
       <div ref={bottom} />
     </div>
@@ -158,7 +160,7 @@ function statusLine(v: DateView, them: string) {
   return "The date's over";
 }
 
-function Bubble({ mine, label, children }: { mine: boolean; label: string; children: React.ReactNode }) {
+export function Bubble({ mine, label, children }: { mine: boolean; label: string; children: React.ReactNode }) {
   return (
     <div className={`pop flex ${mine ? "justify-end" : "justify-start"}`}>
       <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${mine ? "rounded-br-sm bg-me-soft" : "rounded-bl-sm bg-accent-soft"}`}>
@@ -220,12 +222,12 @@ function Waiting({ view, them }: { view: DateView; them: string }) {
   );
 }
 
-function ReportCard({ view, them }: { view: DateView; them: string }) {
-  const r = view.report!;
+/** The report. Also used by the sample date on the landing page, which is why it takes a title. */
+export function ReportCard({ report: r, title }: { report: NonNullable<DateView["report"]>; title: string }) {
   return (
     <section className="pop mt-10 rounded-3xl border border-line bg-card p-6 shadow-card">
       <p className="text-sm font-medium uppercase tracking-wide text-muted">After the date</p>
-      <h2 className="mt-1 font-serif text-4xl leading-tight">Before you meet {them}</h2>
+      <h2 className="mt-1 font-serif text-4xl leading-tight">{title}</h2>
       <p className="mt-3 text-lg">{r.summary}</p>
 
       <h3 className="mt-6 font-semibold text-good">Where you click</h3>
@@ -251,7 +253,7 @@ function ReportCard({ view, them }: { view: DateView; them: string }) {
       {!!r.open_questions?.length && (
         <>
           <h3 className="mt-6 font-semibold">Still to find out</h3>
-          <p className="text-sm text-muted">Your clones didn&apos;t know these, and they don&apos;t guess. Ask in person.</p>
+          <p className="text-sm text-muted">Your clones couldn&apos;t settle these. Ask each other in person.</p>
           <ul className="mt-2 list-disc space-y-1.5 pl-5">
             {r.open_questions.map((q) => (
               <li key={q}>{q}</li>
@@ -275,12 +277,27 @@ function ReportCard({ view, them }: { view: DateView; them: string }) {
 
 function Meet({ view, them, onChange }: { view: DateView; them: string; onChange: (v: DateView) => void }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const demo = view.them?.isDemo;
 
   async function answer(yes: boolean) {
     setBusy(true);
-    const res = await fetch(`/api/dates/${view.id}/meet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yes }) });
-    if (res.ok) onChange(await res.json());
+    setFailed(false);
+    try {
+      const res = await fetch(`/api/dates/${view.id}/meet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yes }) });
+      if (res.ok) {
+        onChange(await res.json());
+      } else {
+        // An answer is saved once. If an earlier try did go through (the reply got lost
+        // on the way back), show what was saved instead of asking again.
+        const now = await fetch(`/api/dates/${view.id}`);
+        const fresh = now.ok ? ((await now.json()) as DateView) : null;
+        if (fresh) onChange(fresh);
+        if (!fresh || fresh.myMeet === null) setFailed(true);
+      }
+    } catch {
+      setFailed(true); // offline: the buttons come back so they can try again
+    }
     setBusy(false);
   }
 
@@ -298,6 +315,11 @@ function Meet({ view, them, onChange }: { view: DateView; them: string; onChange
             Not this time
           </button>
         </div>
+        {failed && (
+          <p role="alert" className="mt-3 text-sm text-warn">
+            That didn&apos;t save. Check your connection and try again.
+          </p>
+        )}
       </>
     );
   } else if (demo) {

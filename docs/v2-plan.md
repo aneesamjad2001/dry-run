@@ -95,6 +95,26 @@ fixes, 21 of 25 dates named the planted clash.
 Friend nominations, other schools, messaging inside the app, voice, and monetisation.
 All are real ideas, but none would make the fair demo better.
 
+## Nov 30: where this plan stands, the day before the fair
+
+- **Fix first #1, load.** Measured instead of guessed: five dry runs started at the same
+  moment each finished in 120 to 174 seconds (about 70 alone), so a Match Night room of
+  ten waits about three minutes. No paid top-up and no shorter scenes. Retries are now
+  spread out by a few random seconds, and the waiting message says the date carries on by
+  itself.
+- **Fix first #2, identity clashes.** Politics named its clash in all three runs on
+  Nov 30. The ten extra pairs were not added; the eval has 11.
+- **Fix first #3, leak check.** Not built.
+- **Fix first #4, testers.** Notes for testers 2 and 3 are still to fill in.
+- **Clones that guess** (TA feedback, added after this plan). Rewording the rules did
+  nothing. Naming the unknown topic in the clone's note at the moment it is asked did:
+  the dog question now gets "ask me in person". Small-talk details are still invented in
+  about half of dates. Numbers are in the README.
+- **Add #3, fair demo mode.** Became two things: Match Night, where a room joins by QR
+  code and is paired, and `/sample`, one saved dry run anyone can watch without signing in.
+- **Add #4, photos.** Shipped Nov 24.
+- **Add #1 and #2** (fidelity after the date, "Did you meet?"). Not built.
+
 ## Beyond the class: what would have to be true for a company
 
 - **Clones must feel like you.** If people don't recognise themselves in their clone, the
