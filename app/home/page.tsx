@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/viewer";
-import { listDemoPeople, listMyDates, photoUrl } from "@/lib/data";
+import { listDemoPeople, listMyDates, listMyNights, photoUrl } from "@/lib/data";
 import { StartPanel } from "@/components/StartPanel";
 import { DeleteClone } from "@/components/DeleteClone";
 import { PhotoPicker } from "@/components/PhotoPicker";
@@ -20,7 +20,7 @@ const STATUS: Record<string, string> = {
 
 export default async function Home() {
   const v = await requireMember("/home");
-  const [demos, dates] = await Promise.all([listDemoPeople(), listMyDates(v.userId)]);
+  const [demos, dates, nights] = await Promise.all([listDemoPeople(), listMyDates(v.userId), listMyNights(v.userId)]);
 
   return (
     <div className="space-y-12 py-4">
@@ -33,7 +33,7 @@ export default async function Home() {
 
       <StartPanel demos={demos} />
 
-      <NightStart />
+      <NightStart nights={nights} />
 
       {dates.length > 0 && (
         <section>

@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     const answers = packAnswers(i.core, i.followUps, i.facts);
     // The model reads what they typed; what they tapped goes in as plain sentences.
     const typed = answers.filter((a) => !a.id?.startsWith("fact:"));
-    const clone = await buildProfile(i.name, typed, factLines(i.facts));
+    const clone = await buildProfile(i.name, typed, [...i.about, ...factLines(i.facts)]);
     await saveProfile(v.userId, { name: i.name, year: i.year, bio: i.bio, contact: i.contact, answers, clone });
     return Response.json({ clone });
   } catch (err) {

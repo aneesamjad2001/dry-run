@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   try {
     await takeQuota(v.userId, "builds", DAILY_BUILD_LIMIT, "You've rebuilt your clone a lot today. Try again tomorrow.");
     const answers = QUESTIONS.map((q, n) => ({ question: q.q, answer: i.core[n] }));
-    return Response.json({ questions: await followUps(i.name, answers, factLines(i.facts)) });
+    return Response.json({ questions: await followUps(i.name, answers, [...i.about, ...factLines(i.facts)]) });
   } catch (err) {
     return errorResponse(err);
   }

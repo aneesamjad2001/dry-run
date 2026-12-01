@@ -19,6 +19,80 @@ export const QUESTIONS: { q: string; hint: string }[] = [
   { q: "Write a text to a friend the way you'd actually send it.", hint: "Your clone copies how you write: punctuation, emoji, slang." },
 ];
 
+// ---------------------------------------------------------------------------
+// Where someone is at the university
+//
+// The first version asked for "Year and major", which only fits undergraduates. Master's
+// and PhD students use Dry Run too, so it is now two taps and a few words. It is still
+// stored as one line in profiles.year, the line people see under a name:
+//   "Third-year · Economics"   "Master's, first year · Computer Science"   "PhD, years 3–4 · Physics"
+
+export const LEVELS: { id: string; label: string; years: string[] }[] = [
+  { id: "college", label: "Undergrad", years: ["First-year", "Second-year", "Third-year", "Fourth-year"] },
+  { id: "masters", label: "Master's", years: ["First year", "Second year"] },
+  { id: "phd", label: "PhD", years: ["Years 1–2", "Years 3–4", "Year 5+"] },
+  { id: "professional", label: "Law, business or med", years: [] },
+  { id: "other", label: "Something else", years: [] },
+];
+
+/** `level` is a LEVELS id, `year` one of that level's years, `field` their own words. Any of them may be empty. */
+export type Standing = { level: string; year: string; field: string };
+export const NO_STANDING: Standing = { level: "", year: "", field: "" };
+export const MAX_FIELD = 40;
+
+/** Keeps a real level, a year that belongs to it, and a short field. Anything else is dropped. */
+export function cleanStanding(raw: unknown): Standing {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const level = LEVELS.find((l) => l.id === r.level);
+  const year = level?.years.find((y) => y === r.year) ?? "";
+  const field = typeof r.field === "string" ? r.field.replace(/\s+/g, " ").trim().slice(0, MAX_FIELD) : "";
+  return { level: level?.id ?? "", year, field };
+}
+
+/** The line shown under a person's name. */
+export function standingLine(s: Standing): string {
+  const year = s.year.toLowerCase();
+  const head =
+    s.level === "college"
+      ? s.year || "Undergrad"
+      : s.level === "masters"
+        ? `Master's${year ? `, ${year}` : ""}`
+        : s.level === "phd"
+          ? `PhD${year ? `, ${year}` : ""}`
+          : s.level === "professional"
+            ? "Professional school"
+            : "";
+  return [head, s.field].filter(Boolean).join(" · ").slice(0, 60);
+}
+
+/** The same thing as a sentence for the clone, so it never has to guess someone's year or subject. Null if they said nothing. */
+export function standingFact(s: Standing): string | null {
+  const year = s.year.toLowerCase();
+  if (s.level === "college") return `Is ${year ? `a ${year}` : "an"} undergraduate${s.field ? ` studying ${s.field}` : ""}.`;
+  if (s.level === "masters") return `Is a ${year ? `${year.replace(" ", "-")} ` : ""}master's student${s.field ? ` in ${s.field}` : ""}.`;
+  if (s.level === "phd") return `Is a PhD student${year ? ` (${year})` : ""}${s.field ? ` in ${s.field}` : ""}.`;
+  if (s.level === "professional") return `Is in professional school${s.field ? ` (${s.field})` : ""}.`;
+  return s.field ? `Says this about what they do at the university: ${s.field}.` : null;
+}
+
+/** Reads a stored line back into its parts, including lines written before the taps existed ("Third-year · Economics"). */
+export function parseStanding(line: string): Standing {
+  const [first, ...rest] = line.split(" · ");
+  const head = first.trim();
+  const field = rest.join(" · ").trim().slice(0, MAX_FIELD);
+  const yearOf = (level: string, text: string) => LEVELS.find((l) => l.id === level)!.years.find((y) => y.toLowerCase() === text.trim().toLowerCase()) ?? "";
+  const college = yearOf("college", head);
+  if (college || /^undergrad$/i.test(head)) return { level: "college", year: college, field };
+  const grad = /^(Master's|PhD)(?:,\s*(.+))?$/i.exec(head);
+  if (grad) {
+    const level = /^phd$/i.test(grad[1]) ? "phd" : "masters";
+    return { level, year: yearOf(level, grad[2] ?? ""), field };
+  }
+  if (/^professional school$/i.test(head)) return { level: "professional", year: "", field };
+  // Their own words from the old free-text box: keep them as the field.
+  return { level: "", year: "", field: line.trim().slice(0, MAX_FIELD) };
+}
+
 export const MIN_ANSWER = 3;
 export const MAX_ANSWER = 800;
 export const MAX_FOLLOW_UPS = 3;

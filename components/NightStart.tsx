@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { NightSummary } from "@/lib/data";
+
+const WHERE: Record<NightSummary["status"], string> = { open: "Open", matching: "Pairing now", matched: "Paired" };
 
 // Host a Match Night, or join one with the code on the host's screen.
-export function NightStart() {
+export function NightStart({ nights = [] }: { nights?: NightSummary[] }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,6 +65,33 @@ export function NightStart() {
         <p role="alert" className="mt-3 text-sm text-red-700">
           {error}
         </p>
+      )}
+
+      {/* The way back to a room after leaving its page: no need to remember the code. */}
+      {nights.length > 0 && (
+        <div className="mt-6 border-t border-line pt-5">
+          <h3 className="font-medium">Your rooms</h3>
+          <ul className="mt-2 divide-y divide-line">
+            {nights.map((n) => (
+              <li key={n.code}>
+                <Link href={`/night/${n.code}`} className="flex items-center gap-3 py-3 hover:bg-soft sm:-mx-3 sm:rounded-xl sm:px-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{n.title}</span>
+                    <span className="block text-sm text-muted">
+                      {WHERE[n.status]} · {n.people} {n.people === 1 ? "person" : "people"} in the room
+                      {n.isHost ? " · you're hosting" : ""}
+                      {n.status === "open" && !n.joined ? " · you haven't joined yet" : ""}
+                    </span>
+                  </span>
+                  <span className="font-serif text-lg tracking-widest text-muted">{n.code}</span>
+                  <span aria-hidden className="text-muted">
+                    →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

@@ -186,7 +186,8 @@ export function NightRoom({ initial }: { initial: NightView }) {
 
       {night.status === "open" && night.joined && (
         <p className="rounded-2xl bg-soft px-5 py-4">
-          You&apos;re in. {night.isHost ? "Close the room when everyone has joined." : `Waiting for ${night.hostName} to close the room.`}{" "}
+          You&apos;re in. {night.isHost ? "Close the room when everyone has joined." : `Waiting for ${night.hostName} to close the room.`} If you
+          leave this page, the room is on your home page under &ldquo;Your rooms&rdquo;.{" "}
           <button className="underline" disabled={busy} onClick={() => press({ action: "leave" })}>
             Leave
           </button>

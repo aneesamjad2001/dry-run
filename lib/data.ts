@@ -511,6 +511,38 @@ export async function createNight(me: ProfileRow, name: string): Promise<string>
   throw new UserError("Couldn't open a room. Try again.", 503);
 }
 
+export type NightSummary = { code: string; title: string; status: NightRow["status"]; isHost: boolean; joined: boolean; people: number };
+
+/**
+ * The rooms this person opened or joined in the last day, newest first: the way back to
+ * a room after leaving its page. Only their own rooms, and only what the room page
+ * already shows them (its code, its name, how many are in it).
+ */
+export async function listMyNights(userId: string): Promise<NightSummary[]> {
+  const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  const mine = check(await db().from("night_members").select("night_id").eq("user_id", userId)) as { night_id: string }[];
+  const joined = new Set(mine.map((m) => m.night_id));
+  const filter = joined.size ? `host.eq.${userId},id.in.(${[...joined].join(",")})` : `host.eq.${userId}`;
+  const nights = check(
+    await db().from("nights").select("id, code, host, name, status, created_at").or(filter).gte("created_at", since).order("created_at", { ascending: false }).limit(5),
+  ) as (NightRow & { created_at: string })[];
+  if (!nights.length) return [];
+  const [members, hosts] = await Promise.all([
+    db().from("night_members").select("night_id").in("night_id", nights.map((n) => n.id)),
+    db().from("profiles").select("user_id, name").in("user_id", [...new Set(nights.map((n) => n.host))]),
+  ]);
+  const count = (id: string) => ((check(members) as { night_id: string }[]) ?? []).filter((m) => m.night_id === id).length;
+  const hostName = (id: string) => ((check(hosts) as { user_id: string; name: string }[]) ?? []).find((h) => h.user_id === id)?.name ?? "Someone";
+  return nights.map((n) => ({
+    code: n.code,
+    title: n.name || `${hostName(n.host)}'s Match Night`,
+    status: n.status,
+    isHost: n.host === userId,
+    joined: joined.has(n.id),
+    people: count(n.id),
+  }));
+}
+
 export async function getNightView(code: string, userId: string): Promise<NightView | null> {
   const night = await getNight(code);
   if (!night) return null;

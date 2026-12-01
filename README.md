@@ -14,7 +14,7 @@ Design, Build, Ship (MPCS 51238), Autumn 2026 · Anees Amjad · Focus: **AI**
 ## The core task (v1)
 
 1. Sign in with a UChicago email.
-2. Build your clone in about 5 minutes: quick facts you tap (smoking, food, pets…), questions in your own words (typed or spoken), and up to three follow-ups written for you. Then "Does this sound like you?"
+2. Build your clone in about 5 minutes: where you are at the university (undergrad, master's, PhD…), quick facts you tap (smoking, food, pets…), questions in your own words (typed or spoken), and up to three follow-ups written for you. Then "Does this sound like you?" It saves on your own device as you go, so a reload or a stray swipe back reopens the same question with your answers in it.
 3. Invite your match with a link, or try a demo person first.
 4. Watch the two clones on a first date, live.
 5. Read "Before you meet…": where you click, what's worth talking about, what's still to find out, three questions you both answer, and an idea for a first date. No score.
@@ -228,6 +228,7 @@ profiles and contact info never reach another person's browser.
 ## Safety and cost
 
 - Keys live in env vars only; `.env*` is git-ignored, and agents are denied reading it (`.claude/settings.json`).
+- An unfinished interview is kept in the person's own browser (not on the server) so it can be resumed. It is named after their account, deleted when the clone is built, and ignored after six hours. On a shared laptop it stays in that browser until then.
 - Each person can start at most 8 dry runs and open at most 12 Match Night rooms per day.
 - A slow or busy model hands the step to the next model in the list; if all are slow, the date waits and carries on by itself.
 - Models run on AI Gateway's free monthly credit (free-tier models only; buying credits would move the team to the paid tier), or on Google's free Gemini plan when that key is set. A dry run costs about two cents on the Gateway.

@@ -21,10 +21,28 @@ async function signIn(browser: Browser, email: string): Promise<Page> {
   return page;
 }
 
-async function interview(page: Page, who: { name: string; year: string; bio: string; contact: string; facts: Record<string, string>; answers: string[] }, shot: string) {
+type Who = {
+  name: string;
+  level: string; // the chip they tap: Undergrad, Master's, PhD…
+  year: string;
+  field: string;
+  line: string; // what people they invite see under their name
+  knows: string; // what their clone is told about it
+  bio: string;
+  contact: string;
+  facts: Record<string, string>;
+  answers: string[];
+};
+
+/** `reloadMidway`: reload the page in the middle of the questions, as a glitch or a stray swipe back would. */
+async function interview(page: Page, who: Who, shot: string, reloadMidway = false) {
   await expect(page.getByRole("heading", { name: /build your clone/i })).toBeVisible();
   await page.getByLabel("First name").fill(who.name);
-  await page.getByLabel("Year and major").fill(who.year);
+  // Where they are at the university: two taps and a few words, not only "year and major".
+  await page.getByRole("group", { name: "Where are you at UChicago?" }).getByRole("button", { name: who.level, exact: true }).click();
+  await page.getByRole("group", { name: "Which year?" }).getByRole("button", { name: who.year, exact: true }).click();
+  await page.getByLabel("What do you study?").fill(who.field);
+  await expect(page.getByText(`People you invite will see: ${who.line}`)).toBeVisible();
   await page.getByLabel("One line about you").fill(who.bio);
   await page.getByLabel("How should a match reach you?").fill(who.contact);
   await page.screenshot({ path: `${SHOTS}/${shot}-1-about.png`, fullPage: true });
@@ -41,6 +59,18 @@ async function interview(page: Page, who: { name: string; year: string; bio: str
   for (const [i, a] of who.answers.entries()) {
     await page.locator("#answer").fill(a);
     if (i === 2) await page.screenshot({ path: `${SHOTS}/${shot}-2-question.png`, fullPage: true });
+    if (i === 2 && reloadMidway) {
+      // Nothing is lost: the same question comes back with the answer still in it.
+      await page.reload();
+      await expect(page.getByText("Welcome back.")).toBeVisible();
+      await expect(page.locator("#answer")).toHaveValue(a);
+      await page.screenshot({ path: `${SHOTS}/${shot}-2-resumed.png`, fullPage: true });
+      // ...and so is everything before it.
+      await page.getByRole("button", { name: "Back" }).click();
+      await expect(page.locator("#answer")).toHaveValue(who.answers[1]);
+      await page.getByRole("button", { name: "Next" }).click();
+      await expect(page.locator("#answer")).toHaveValue(a);
+    }
     await page.getByRole("button", { name: "Next" }).click();
   }
 
@@ -57,13 +87,18 @@ async function interview(page: Page, who: { name: string; year: string; bio: str
     await expect(page.locator("label[for=answer]").filter({ hasText: asked })).toBeHidden({ timeout: 120_000 });
   }
   await expect(review).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(who.knows)).toBeVisible(); // the clone knows their year and subject, so it won't guess
   await page.screenshot({ path: `${SHOTS}/${shot}-3-review.png`, fullPage: true });
   await page.getByRole("button", { name: "That's me" }).click();
 }
 
 const ALEX_PROFILE = {
   name: "Alex",
-  year: "Third-year · Economics",
+  level: "Undergrad",
+  year: "Third-year",
+  field: "Economics",
+  line: "Third-year · Economics",
+  knows: "Is a third-year undergraduate studying Economics.",
   bio: "Lake runs, cheap ramen, and arguing about the best study spot.",
   contact: "@alex.runs on Instagram",
   facts: { "Do you smoke or vape?": "Never", "How do you eat?": "Everything", "Pets?": "Love them, none yet", "Kids someday?": "Yes" },
@@ -81,7 +116,11 @@ const ALEX_PROFILE = {
 
 const SAM_PROFILE = {
   name: "Sam",
-  year: "Fourth-year · Anthropology",
+  level: "Master's",
+  year: "Second year",
+  field: "Anthropology",
+  line: "Master's, second year · Anthropology",
+  knows: "Is a second-year master's student in Anthropology.",
   bio: "Fourteen countries, film cameras, live music at the Empty Bottle.",
   contact: "sam.e2e@example.com",
   facts: { "Do you smoke or vape?": "Sometimes", "How do you eat?": "Vegetarian", "Coffee?": "Tea person", "Friday night?": "Out" },
@@ -102,8 +141,18 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   const alex = await signIn(browser, ALEX);
   await alex.goto("/home");
   await alex.waitForURL(/\/interview/); // signed in, no clone yet: straight to the interview
-  await interview(alex, ALEX_PROFILE, "1-alex");
+  await interview(alex, ALEX_PROFILE, "1-alex", true);
 
+  await expect(alex.getByRole("heading", { name: "Hi Alex." })).toBeVisible();
+
+  // The saved draft is gone once the clone is built, and the level reads back from what was stored.
+  await alex.goto("/interview");
+  await expect(alex.getByRole("heading", { name: "Update your clone" })).toBeVisible();
+  await expect(alex.getByText("Welcome back.")).toHaveCount(0);
+  await expect(alex.getByRole("button", { name: "Undergrad", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(alex.getByRole("button", { name: "Third-year", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(alex.getByLabel("What do you study?")).toHaveValue("Economics");
+  await alex.goto("/home");
   await expect(alex.getByRole("heading", { name: "Hi Alex." })).toBeVisible();
   await alex.screenshot({ path: `${SHOTS}/1-alex-4-home.png`, fullPage: true });
 
@@ -144,6 +193,7 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   const sam = await signIn(browser, SAM);
   await sam.goto(link!);
   await expect(sam.getByRole("heading", { name: /Alex wants your clones to go on a/ })).toBeVisible();
+  await expect(sam.getByText(ALEX_PROFILE.line)).toBeVisible(); // who is inviting you: their year and subject
   await sam.screenshot({ path: `${SHOTS}/3-sam-1-invite.png`, fullPage: true });
   await sam.getByRole("link", { name: "Build my clone first" }).click();
   await interview(sam, SAM_PROFILE, "3-sam");
@@ -220,6 +270,18 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   // Alex's room polls, so Sam shows up without a reload.
   await expect(alex.getByRole("listitem").filter({ hasText: "Sam" })).toBeVisible({ timeout: 15_000 });
   await alex.screenshot({ path: `${SHOTS}/6-alex-2-room.png`, fullPage: true });
+
+  // Leave the room and come back without the code: it is on the home page, for both of them.
+  await alex.goto("/home");
+  await expect(alex.getByText("Open · 2 people in the room · you're hosting")).toBeVisible();
+  await alex.screenshot({ path: `${SHOTS}/6-alex-2b-your-rooms.png`, fullPage: true });
+  await alex.getByRole("link", { name: /Alex's Match Night/ }).click();
+  await alex.waitForURL(/\/night\/[A-Z2-9]{5}$/);
+  await expect(alex.getByText("Alex (you)")).toBeVisible();
+  await sam.goto("/home");
+  await sam.getByRole("link", { name: /Alex's Match Night/ }).click();
+  await expect(sam.getByText("Sam (you)")).toBeVisible();
+
   await alex.getByRole("button", { name: "Close the room and pair everyone" }).click();
 
   await expect(alex.getByText("your clone is going on a first date with")).toBeVisible({ timeout: 180_000 });

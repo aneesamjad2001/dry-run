@@ -1,38 +1,126 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { FACTS, MAX_ANSWER, MIN_ANSWER, QUESTIONS, type FactChoices } from "@/lib/questions";
+import { cleanFacts, cleanStanding, FACTS, LEVELS, MAX_ANSWER, MAX_FIELD, MIN_ANSWER, QUESTIONS, standingLine, type FactChoices, type Standing } from "@/lib/questions";
 import type { CloneProfile, FollowUp } from "@/lib/engine";
 import { Dictate } from "./Dictate";
 import { GoogleNotice } from "./GoogleNotice";
-
-type Basics = { name: string; year: string; bio: string; contact: string };
 
 // The steps, in order: about you, quick facts (taps), the questions in your own words,
 // then up to three follow-ups written for this person once the questions are done.
 const FACTS_STEP = 1;
 const FIRST_Q = 2;
 
-export function Interview({
-  initial,
-  next,
-  isRedo,
-  reviewedByGoogle = false,
-}: {
+type Basics = { name: string; standing: Standing; bio: string; contact: string };
+type Asked = FollowUp & { answer: string };
+/** Everything a person has entered so far, and where they are in the interview. */
+type Progress = { basics: Basics; answers: string[]; facts: FactChoices; followUps: Asked[] | null; step: number };
+
+// ---------------------------------------------------------------------------
+// Picking up where you left off
+//
+// Five minutes of typing shouldn't be lost to a reload, a crash or a stray swipe back. So
+// what a person has entered is kept in their own browser as they go, and the interview
+// reopens on the same question. It stays on their device (the server gets nothing until
+// they build the clone), is named after their account so someone else signing in on the
+// same laptop never sees it, is deleted once the clone is built, and is ignored after
+// six hours.
+const DRAFT_HOURS = 6;
+const draftName = (key: string) => `dryrun:interview:${key}`;
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+
+function loadDraft(key: string): Progress | null {
+  try {
+    const d = JSON.parse(window.localStorage.getItem(draftName(key)) ?? "null") as (Partial<Progress> & { at?: number }) | null;
+    if (!d || typeof d.at !== "number" || Date.now() - d.at > DRAFT_HOURS * 3_600_000) {
+      window.localStorage.removeItem(draftName(key));
+      return null;
+    }
+    // It is only ever what this browser saved, but it is still read as carefully as a form.
+    const b = (d.basics ?? {}) as Partial<Basics>;
+    const answers = QUESTIONS.map((_, i) => text(Array.isArray(d.answers) ? d.answers[i] : "", MAX_ANSWER));
+    const followUps = Array.isArray(d.followUps)
+      ? d.followUps.slice(0, 3).map((f) => ({ q: text(f?.q, 240), hint: text(f?.hint, 200), answer: text(f?.answer, MAX_ANSWER) })).filter((f) => f.q)
+      : null;
+    const last = FIRST_Q + QUESTIONS.length + (followUps?.length ?? 0) - 1;
+    const step = Number.isInteger(d.step) ? Math.min(Math.max(d.step as number, 0), last) : 0;
+    return {
+      basics: { name: text(b.name, 40), standing: cleanStanding(b.standing), bio: text(b.bio, 160), contact: text(b.contact, 120) },
+      answers,
+      facts: cleanFacts(d.facts),
+      followUps,
+      step,
+    };
+  } catch {
+    return null; // storage is off, or what was there isn't ours
+  }
+}
+
+function saveDraft(key: string, p: Progress) {
+  try {
+    window.localStorage.setItem(draftName(key), JSON.stringify({ at: Date.now(), ...p }));
+  } catch {
+    // Private windows and full storage: the interview works the same, it just can't be resumed.
+  }
+}
+
+function clearDraft(key: string) {
+  try {
+    window.localStorage.removeItem(draftName(key));
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+type Props = {
   initial: Basics & { answers: string[]; facts: FactChoices };
   next: string | null;
   isRedo: boolean;
   /** True while the app runs on Google's free AI plan, where Google may read and use what is sent (lib/engine.ts DIRECT_GOOGLE). */
   reviewedByGoogle?: boolean;
-}) {
+  /** Names this person's saved draft in their browser: their own account id. */
+  draftKey: string;
+};
+
+const noSubscribe = () => () => {};
+
+export function Interview(props: Props) {
+  // False on the server and for the browser's first paint, so both draw the same thing.
+  // Only then is the form drawn, with whatever this browser had saved.
+  const inBrowser = useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+  if (!inBrowser) {
+    return (
+      <div className="mx-auto max-w-xl py-6" aria-busy="true">
+        <div className="mb-8 h-1.5 rounded-full bg-soft" />
+      </div>
+    );
+  }
+  return <InterviewForm {...props} />;
+}
+
+function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftKey }: Props) {
   const router = useRouter();
-  const [basics, setBasics] = useState<Basics>({ name: initial.name, year: initial.year, bio: initial.bio, contact: initial.contact });
-  const [answers, setAnswers] = useState<string[]>(initial.answers);
-  const [facts, setFacts] = useState<FactChoices>(initial.facts);
+  const fresh: Progress = {
+    basics: { name: initial.name, standing: initial.standing, bio: initial.bio, contact: initial.contact },
+    answers: initial.answers,
+    facts: initial.facts,
+    followUps: null,
+    step: 0,
+  };
+  const [saved] = useState(() => loadDraft(draftKey)); // read once, when the form first appears
+  const [resumed, setResumed] = useState(saved !== null);
+  const [welcome, setWelcome] = useState(saved !== null); // the "welcome back" line, until they move on
+  const [basics, setBasics] = useState<Basics>((saved ?? fresh).basics);
+  const [answers, setAnswers] = useState<string[]>((saved ?? fresh).answers);
+  const [facts, setFacts] = useState<FactChoices>((saved ?? fresh).facts);
   // null = not asked yet. Asked once the typed questions are done.
-  const [followUps, setFollowUps] = useState<(FollowUp & { answer: string })[] | null>(null);
-  const [step, setStep] = useState(0);
+  const [followUps, setFollowUps] = useState<Asked[] | null>((saved ?? fresh).followUps);
+  const [step, setStep] = useState((saved ?? fresh).step);
   const [phase, setPhase] = useState<"asking" | "thinking" | "building" | "review">("asking");
   const [clone, setClone] = useState<CloneProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,8 +141,32 @@ export function Interview({
   // The bar leaves room for follow-ups before we know how many there are.
   const progress = step / (FIRST_Q + total + (followUps?.length ?? 2));
 
+  // Keep what they've entered, once they've entered something.
+  const untouched = !resumed && JSON.stringify({ basics, answers, facts, followUps, step }) === JSON.stringify(fresh);
+  useEffect(() => {
+    if (phase === "asking" && !untouched) saveDraft(draftKey, { basics, answers, facts, followUps, step });
+  }, [draftKey, phase, untouched, basics, answers, facts, followUps, step]);
+
+  function startOver() {
+    clearDraft(draftKey);
+    setBasics(fresh.basics);
+    setAnswers(fresh.answers);
+    setFacts(fresh.facts);
+    setFollowUps(null);
+    setStep(0);
+    setResumed(false);
+    setWelcome(false);
+    setError(null);
+  }
+
+  const line = standingLine(basics.standing);
+  const level = LEVELS.find((l) => l.id === basics.standing.level);
+
   const payload = () => ({
-    ...basics,
+    name: basics.name,
+    standing: basics.standing,
+    bio: basics.bio,
+    contact: basics.contact,
     answers,
     facts,
     followUps: (followUps ?? []).map((f) => ({ question: f.q, answer: f.answer })),
@@ -74,6 +186,7 @@ export function Interview({
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
       setClone(data.clone);
       setPhase("review");
+      clearDraft(draftKey); // it's saved for real now
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
       setPhase("asking");
@@ -103,6 +216,7 @@ export function Interview({
 
   function goNext() {
     if (!canNext) return;
+    setWelcome(false);
     if (step === FIRST_Q + total - 1 && followUps === null) askFollowUps();
     else if (step < lastStep) setStep(step + 1);
     else build();
@@ -201,6 +315,15 @@ export function Interview({
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progress * 100}%` }} />
       </div>
 
+      {welcome && (
+        <p className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-soft px-4 py-3 text-sm" role="status">
+          <span>Welcome back. Your answers were kept on this device, so you can carry on from here.</span>
+          <button type="button" className="underline" onClick={startOver}>
+            Start over
+          </button>
+        </p>
+      )}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -220,9 +343,72 @@ export function Interview({
                 <input className="field" value={basics.name} maxLength={40} autoComplete="given-name" required
                   onChange={(e) => setBasics({ ...basics, name: e.target.value })} />
               </Field>
-              <Field label="Year and major" hint="Optional. e.g. Third-year · Economics">
-                <input className="field" value={basics.year} maxLength={60}
-                  onChange={(e) => setBasics({ ...basics, year: e.target.value })} />
+              {/* Not everyone is a "third-year": master's and PhD students are here too. */}
+              <fieldset>
+                <legend className="font-medium">Where are you at UChicago?</legend>
+                <p className="mb-2 text-sm text-muted">Optional. Shown to the people you invite.</p>
+                <div className="flex flex-wrap gap-2">
+                  {LEVELS.map((l) => {
+                    const on = basics.standing.level === l.id;
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        aria-pressed={on}
+                        className={`chip ${on ? "chip-on" : ""}`}
+                        // A year belongs to its level, so changing level clears it.
+                        onClick={() => setBasics({ ...basics, standing: { ...basics.standing, level: on ? "" : l.id, year: "" } })}
+                      >
+                        {l.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {!!level?.years.length && (
+                <fieldset>
+                  <legend className="font-medium">Which year?</legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {level.years.map((y) => {
+                      const on = basics.standing.year === y;
+                      return (
+                        <button
+                          key={y}
+                          type="button"
+                          aria-pressed={on}
+                          className={`chip ${on ? "chip-on" : ""}`}
+                          onClick={() => setBasics({ ...basics, standing: { ...basics.standing, year: on ? "" : y } })}
+                        >
+                          {y}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+              <Field
+                label="What do you study?"
+                hint={
+                  level?.id === "college"
+                    ? "Optional. Your major, e.g. Economics"
+                    : level?.id === "professional"
+                      ? "Optional. e.g. Law, Booth, Pritzker"
+                      : level?.id === "other"
+                        ? "Optional. Or what you do here, e.g. Postdoc in chemistry"
+                        : "Optional. Your program or field, e.g. Computer Science"
+                }
+              >
+                <input
+                  className="field"
+                  value={basics.standing.field}
+                  maxLength={MAX_FIELD}
+                  onChange={(e) => setBasics({ ...basics, standing: { ...basics.standing, field: e.target.value } })}
+                />
+                {line && (
+                  <span className="mt-2 block text-sm text-muted">
+                    People you invite will see: <span className="text-fg">{line}</span>
+                  </span>
+                )}
               </Field>
               <Field label="One line about you" hint="Optional. Shown to the people you invite.">
                 <input className="field" value={basics.bio} maxLength={160}
@@ -301,7 +487,14 @@ export function Interview({
 
         <div className="mt-8 flex items-center justify-between">
           {step > 0 ? (
-            <button type="button" className="btn btn-ghost" onClick={() => setStep(step - 1)}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setWelcome(false);
+                setStep(step - 1);
+              }}
+            >
               Back
             </button>
           ) : (
