@@ -236,9 +236,9 @@ export function NightRoom({ initial }: { initial: NightView }) {
           <h2 className="font-serif text-3xl">{night.joined ? "No pair for you this round" : "The pairs are made"}</h2>
           <p className="mt-2 text-muted">
             {night.joined
-              ? `It happens when the numbers don't work out, and it says nothing about you. You're still in the room: ${
+              ? `It happens when there's an odd number of people, or when nobody else waiting fits both ways: a pair needs two people who each said they'd like to meet the other. It says nothing about you. You're still in the room: ${
                   night.isHost ? "open the next round below when more people arrive" : `when ${night.hostName} opens the next round`
-                }${night.isHost ? ", and you'll be paired with them." : ", you'll be paired with the people who join. Keep this page open."} Meanwhile, try a dry run with a demo person.`
+                }${night.isHost ? ", and you're in it with them." : ", you're in it with whoever joins. Keep this page open."} Meanwhile, try a dry run with a demo person.`
               : `${night.pairsMade ?? 0} ${night.pairsMade === 1 ? "pair is" : "pairs are"} watching their clones' first dates. ${
                   night.isHost ? "" : `To join, ask ${night.hostName} to open the next round.`
                 }`}
@@ -258,6 +258,13 @@ export function NightRoom({ initial }: { initial: NightView }) {
             More people arriving, or someone left without a pair? Open the next round. The same code keeps working, anyone who wasn&apos;t paired
             stays in line, and you pair again when you&apos;re ready.
           </p>
+          {/* Two or more left over means none of them fit each other both ways: say why, or it looks broken. */}
+          {night.people.length >= 2 && (
+            <p className="mt-2 text-muted">
+              {night.people.length} people are still waiting. A pair needs two people who each said they&apos;d like to meet the other, so a round can
+              end with people left over. They&apos;re paired when someone who fits joins.
+            </p>
+          )}
           <button className="btn btn-primary mt-5" disabled={busy} onClick={() => press({ action: "again" })}>
             Open the next round
           </button>
