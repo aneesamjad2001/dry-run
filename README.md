@@ -15,7 +15,7 @@ Design, Build, Ship (MPCS 51238), Autumn 2026 · Anees Amjad · Focus: **AI**
 
 1. Sign in with a UChicago email.
 2. Build your clone in about 5 minutes: where you are at the university (undergrad, master's, PhD…), quick facts you tap (smoking, food, pets…), questions in your own words (typed or spoken), and up to three follow-ups written for you. Then "Does this sound like you?" It saves on your own device as you go, so a reload or a stray swipe back reopens the same question with your answers in it.
-3. Invite your match with a link, or try a demo person first.
+3. Invite your match with a link, or try a demo person first. The person you invite does not have to be a UChicago student: they can sign up with any email to answer your invite (see "Guests" below).
 4. Watch the two clones on a first date, live.
 5. Read "Before you meet…": where you click, what's worth talking about, what's still to find out, three questions you both answer, and an idea for a first date. No score.
 6. "Want to meet?" If you both say yes, you see each other's contact, and later we ask whether you met. The contact is a real handle, number or email: the interview asks for a way and then the handle itself and checks it, because a free-text box got answers like "instagram". It shows as a button that opens Instagram, a text or an email, and it can be changed from the home page without a new interview.
@@ -219,7 +219,7 @@ against about 70 alone. A Match Night room of ten is five dates at once.
 
 ## Stack
 
-Next.js 16 on Vercel · Clerk (UChicago emails only) · Supabase Postgres · AI SDK, with Vercel AI Gateway (free monthly credit) or Google's Gemini API (free plan) for the models.
+Next.js 16 on Vercel · Clerk (UChicago emails, plus invited guests) · Supabase Postgres · AI SDK, with Vercel AI Gateway (free monthly credit) or Google's Gemini API (free plan) for the models.
 
 **Data access:** the browser never talks to Supabase. Every read and write goes through
 server routes that check the Clerk session and use the secret key. Row-level security is
@@ -237,6 +237,7 @@ profiles and contact info never reach another person's browser.
 
 ## Safety and cost
 
+- **Guests.** Dry Run is for UChicago students: a verified `@uchicago.edu` email is needed to invite someone, try a demo person, or open or join a Match Night. One door is open wider, because a match from Hinge is often not a classmate: someone sent an invite link may sign up with any verified email. That makes them a guest. A guest can build a clone only while holding an invite that is still open, then watch that dry run, read the report, say whether they want to meet, and look after their own clone. Nothing else opens to them, on the page or on the server: every guard in `lib/viewer.ts` is UChicago-only unless it says a guest may pass, and `e2e/guest.spec.ts` checks both halves. The rule itself is in `lib/access.ts`.
 - Keys live in env vars only; `.env*` is git-ignored, and agents are denied reading it (`.claude/settings.json`).
 - An unfinished interview is kept in the person's own browser (not on the server) so it can be resumed. It is named after their account, deleted when the clone is built, and ignored after six hours. On a shared laptop it stays in that browser until then.
 - Each person can start at most 8 dry runs and open at most 12 Match Night rooms per day.

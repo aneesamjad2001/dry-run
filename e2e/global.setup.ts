@@ -1,6 +1,6 @@
 import { clerkSetup } from "@clerk/testing/playwright";
 import { createClient } from "@supabase/supabase-js";
-import { ALEX, SAM } from "./users";
+import { ALEX, GUEST, SAM } from "./users";
 
 const CLERK_API = "https://api.clerk.com/v1";
 
@@ -29,7 +29,7 @@ export default async function globalSetup() {
     throw new Error("E2E tests only run against a Clerk development instance (sk_test_ key).");
   }
   await clerkSetup();
-  const ids = [await ensureUser(ALEX), await ensureUser(SAM)];
+  const ids = [await ensureUser(ALEX), await ensureUser(SAM), await ensureUser(GUEST)];
   // Start every run as brand-new people: delete their clones (cascades to their dry runs).
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
   const { error } = await db.from("profiles").delete().in("user_id", ids);

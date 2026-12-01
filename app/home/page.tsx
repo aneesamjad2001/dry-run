@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireMember } from "@/lib/viewer";
+import { requirePerson } from "@/lib/viewer";
 import { listDemoPeople, listMyDates, listMyNights, photoUrl } from "@/lib/data";
 import { StartPanel } from "@/components/StartPanel";
 import { DeleteClone } from "@/components/DeleteClone";
@@ -18,19 +18,30 @@ const STATUS: Record<string, string> = {
 };
 
 export default async function Home() {
-  const v = await requireMember("/home");
-  const [demos, dates, nights] = await Promise.all([listDemoPeople(), listMyDates(v.userId), listMyNights(v.userId)]);
+  const v = await requirePerson("/home");
+  // A guest (invited, not a UChicago email) sees their own dry runs and clone. Starting
+  // dry runs and Match Night are for UChicago students; the API refuses a guest too.
+  const [demos, dates, nights] = await Promise.all([v.guest ? [] : listDemoPeople(), listMyDates(v.userId), v.guest ? [] : listMyNights(v.userId)]);
 
   return (
     <div className="space-y-12 py-4">
       <section>
         <h1 className="font-serif text-5xl leading-tight">Hi {v.profile.name}.</h1>
-        <p className="mt-2 text-muted">Who should your clone go on a first date with?</p>
+        <p className="mt-2 text-muted">{v.guest ? "Your dry runs are below." : "Who should your clone go on a first date with?"}</p>
       </section>
 
-      <StartPanel demos={demos} />
+      {v.guest ? (
+        <p className="rounded-2xl border border-line bg-soft px-5 py-4 text-[15px]">
+          You&apos;re here as a guest, to do a dry run with the person who invited you. Inviting people, demo dates and Match Night are for UChicago
+          students for now.
+        </p>
+      ) : (
+        <>
+          <StartPanel demos={demos} />
 
-      <NightStart nights={nights} />
+          <NightStart nights={nights} />
+        </>
+      )}
 
       {dates.length > 0 && (
         <section>

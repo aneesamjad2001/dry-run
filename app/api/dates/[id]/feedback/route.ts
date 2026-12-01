@@ -7,7 +7,7 @@ import { errorResponse, readJson } from "@/lib/api";
 //   { line: number, notMe: bool }   "that's not me", on a line their own clone said
 //   { met: "yes"|"not_yet"|"no" }   "did you two meet?", once both said yes
 export async function POST(req: Request, ctx: RouteContext<"/api/dates/[id]/feedback">) {
-  const v = await apiViewer({ needProfile: true });
+  const v = await apiViewer({ needProfile: true, guests: true });
   if (v instanceof Response) return v;
   const { id } = await ctx.params;
   const body = await readJson(req);

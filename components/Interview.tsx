@@ -84,6 +84,10 @@ type Props = {
   isRedo: boolean;
   /** Names this person's saved draft in their browser: their own account id. */
   draftKey: string;
+  /** For a guest (not a UChicago email): the invite they are answering, which is what lets them build a clone. */
+  invite?: string | null;
+  /** True for a guest, who is asked about studying in words that don't assume UChicago. */
+  guest?: boolean;
 };
 
 const noSubscribe = () => () => {};
@@ -106,7 +110,7 @@ export function Interview(props: Props) {
   return <InterviewForm {...props} />;
 }
 
-function InterviewForm({ initial, next, isRedo, draftKey }: Props) {
+function InterviewForm({ initial, next, isRedo, draftKey, invite = null, guest = false }: Props) {
   const router = useRouter();
   const fresh: Progress = {
     basics: { name: initial.name, standing: initial.standing, bio: initial.bio, contact: initial.contact },
@@ -173,6 +177,7 @@ function InterviewForm({ initial, next, isRedo, draftKey }: Props) {
     answers,
     facts,
     followUps: (followUps ?? []).map((f) => ({ question: f.q, answer: f.answer })),
+    ...(invite ? { invite } : {}),
   });
 
   function setCurrent(text: string) {
@@ -347,8 +352,8 @@ function InterviewForm({ initial, next, isRedo, draftKey }: Props) {
               </Field>
               {/* Not everyone is a "third-year": master's and PhD students are here too. */}
               <fieldset>
-                <legend className="font-medium">Where are you at UChicago?</legend>
-                <p className="mb-2 text-sm text-muted">Optional. Shown to the people you invite.</p>
+                <legend className="font-medium">{guest ? "Are you a student?" : "Where are you at UChicago?"}</legend>
+                <p className="mb-2 text-sm text-muted">{guest ? "Optional. Shown to the person who invited you." : "Optional. Shown to the people you invite."}</p>
                 <div className="flex flex-wrap gap-2">
                   {LEVELS.map((l) => {
                     const on = basics.standing.level === l.id;

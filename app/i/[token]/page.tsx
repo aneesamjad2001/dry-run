@@ -13,7 +13,8 @@ export default async function InvitePage({ params }: PageProps<"/i/[token]">) {
   const { token } = await params;
   const here = `/i/${token}`;
   const v = await getViewer();
-  if (v && !v.allowed) redirect("/uchicago-only");
+  // An invite can be answered with any verified email (lib/access.ts), not only a UChicago one.
+  if (v && !v.allowed && !v.guest) redirect("/uchicago-only");
 
   const inv = await getInvite(token, v?.userId ?? "");
   if (!inv) {
@@ -65,11 +66,12 @@ export default async function InvitePage({ params }: PageProps<"/i/[token]">) {
         {!v ? (
           <div className="flex flex-wrap gap-3">
             <Link href={`/sign-up?redirect_url=${encodeURIComponent(here)}`} className="btn btn-primary">
-              Sign up with UChicago email
+              Sign up to answer
             </Link>
             <Link href={`/sign-in?redirect_url=${encodeURIComponent(here)}`} className="btn btn-ghost">
               I have an account
             </Link>
+            <p className="basis-full text-sm text-muted">Any email works for an invite. You don&apos;t need to be a UChicago student.</p>
           </div>
         ) : !v.profile ? (
           <Link href={`/interview?next=${encodeURIComponent(here)}`} className="btn btn-primary">

@@ -74,8 +74,8 @@ export default async function Landing() {
             <p className="mt-5 inline-flex items-start gap-3 rounded-2xl border border-accent/40 bg-accent-soft px-4 py-3 text-[15px]">
               <span aria-hidden>🎓</span>
               <span>
-                <strong>UChicago students only, for now.</strong> You&apos;ll sign in with your <strong>@uchicago.edu</strong> email, so everyone
-                here is a real classmate. Other emails won&apos;t work yet.
+                <strong>UChicago students only, for now.</strong> You&apos;ll sign in with your <strong>@uchicago.edu</strong> email. Other emails
+                only work for answering an invite someone sent you.
               </span>
             </p>
           )}

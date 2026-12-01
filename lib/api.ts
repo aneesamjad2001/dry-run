@@ -36,6 +36,9 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   }
 }
 
+/** What a guest (not a UChicago email) is told when they try to build a clone without an open invite. */
+export const GUEST_NEEDS_INVITE = "Dry Run is for UChicago students for now. If someone sent you an invite link, open that link to build your clone.";
+
 export function str(v: unknown, max: number): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }

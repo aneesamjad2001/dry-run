@@ -1,11 +1,12 @@
 import { getPhoto } from "@/lib/data";
 import { apiViewer } from "@/lib/viewer";
 
-// Serves one person's photo. Only signed-in UChicago students get anything, and only
+// Serves one person's photo. Only signed-in people get anything (UChicago students, and
+// guests answering an invite, who need to see who invited them), and only
 // with the photo's random key, which the server hands out alongside that person's name
 // (their own pages, an invite from them, a dry run with them).
 export async function GET(_req: Request, ctx: { params: Promise<{ key: string }> }) {
-  const v = await apiViewer({ needProfile: false });
+  const v = await apiViewer({ needProfile: false, guests: true });
   if (v instanceof Response) return v;
   const { key } = await ctx.params;
   const jpeg = await getPhoto(key).catch(() => null);

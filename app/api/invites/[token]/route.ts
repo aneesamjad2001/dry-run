@@ -5,7 +5,7 @@ import { errorResponse, readJson } from "@/lib/api";
 // Accept or decline an invite: { accept: true | false }. Accepting is the second
 // person's opt-in, and starts the dry run.
 export async function POST(req: Request, ctx: RouteContext<"/api/invites/[token]">) {
-  const v = await apiViewer({ needProfile: true });
+  const v = await apiViewer({ needProfile: true, guests: true });
   if (v instanceof Response) return v;
   const { token } = await ctx.params;
   const body = await readJson(req);

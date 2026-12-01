@@ -4,7 +4,7 @@ import { errorResponse, readJson } from "@/lib/api";
 
 // "Want to meet?" { yes: true | false }
 export async function POST(req: Request, ctx: RouteContext<"/api/dates/[id]/meet">) {
-  const v = await apiViewer({ needProfile: true });
+  const v = await apiViewer({ needProfile: true, guests: true });
   if (v instanceof Response) return v;
   const { id } = await ctx.params;
   const body = await readJson(req);

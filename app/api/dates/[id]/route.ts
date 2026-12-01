@@ -3,7 +3,7 @@ import { apiViewer } from "@/lib/viewer";
 import { errorResponse } from "@/lib/api";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/dates/[id]">) {
-  const v = await apiViewer({ needProfile: true });
+  const v = await apiViewer({ needProfile: true, guests: true });
   if (v instanceof Response) return v;
   const { id } = await ctx.params;
   try {

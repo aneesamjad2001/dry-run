@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireMember } from "@/lib/viewer";
+import { requirePerson } from "@/lib/viewer";
 import { photoUrl } from "@/lib/data";
 import { Avatar } from "@/components/Avatar";
 import { PhotoPicker } from "@/components/PhotoPicker";
@@ -12,7 +12,7 @@ export const metadata = { title: "My profile" };
 // pieces (a one-line summary, a small round photo); people asked to see the whole thing
 // the way a dating app shows you your own profile.
 export default async function ProfilePage() {
-  const v = await requireMember("/profile");
+  const v = await requirePerson("/profile");
   const p = v.profile;
   const c = p.clone;
   const photo = photoUrl(p);

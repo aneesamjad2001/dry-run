@@ -1,7 +1,7 @@
 import { followUps } from "@/lib/engine";
 import { DAILY_BUILD_LIMIT, takeQuota } from "@/lib/data";
-import { apiViewer } from "@/lib/viewer";
-import { errorResponse, readJson } from "@/lib/api";
+import { apiViewer, mayBuildClone } from "@/lib/viewer";
+import { errorResponse, GUEST_NEEDS_INVITE, readJson, str } from "@/lib/api";
 import { readInterview } from "@/lib/interview";
 import { factLines, QUESTIONS } from "@/lib/questions";
 
@@ -11,9 +11,12 @@ export const maxDuration = 120;
 // about what they left vague. Nothing is saved here; the answers come back with the
 // rest of the interview when I build my clone.
 export async function POST(req: Request) {
-  const v = await apiViewer({ needProfile: false });
+  const v = await apiViewer({ needProfile: false, guests: true });
   if (v instanceof Response) return v;
-  const i = readInterview(await readJson(req));
+  const body = await readJson(req);
+  // A guest gets here only while answering an invite that is still open ({ invite: token }).
+  if (!(await mayBuildClone(v, str(body.invite, 64) || null))) return Response.json({ error: GUEST_NEEDS_INVITE }, { status: 403 });
+  const i = readInterview(body);
   if ("error" in i) return Response.json({ error: i.error }, { status: 400 });
 
   try {

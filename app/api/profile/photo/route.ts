@@ -4,7 +4,7 @@ import { errorResponse, readJson } from "@/lib/api";
 
 // Add, replace or remove my photo. It is optional, and I can take it down at any time.
 export async function POST(req: Request) {
-  const v = await apiViewer({ needProfile: true });
+  const v = await apiViewer({ needProfile: true, guests: true });
   if (v instanceof Response) return v;
   // A 320px JPEG is far under this; anything bigger didn't come from our own form.
   if (Number(req.headers.get("content-length") ?? 0) > 400_000) return Response.json({ error: "That picture is too big." }, { status: 413 });
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE() {
-  const v = await apiViewer({ needProfile: true });
+  const v = await apiViewer({ needProfile: true, guests: true });
   if (v instanceof Response) return v;
   try {
     await deletePhoto(v.userId);

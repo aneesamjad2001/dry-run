@@ -21,8 +21,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           signUpUrl="/sign-up"
           // Name the app ourselves, whatever the Clerk dashboard calls the application.
           localization={{
-            signIn: { start: { title: "Sign in to Dry Run", subtitle: "Use your @uchicago.edu email" } },
-            signUp: { start: { title: "Join Dry Run", subtitle: "Use your @uchicago.edu email" } },
+            signIn: { start: { title: "Sign in to Dry Run", subtitle: "Welcome back" } },
+            signUp: { start: { title: "Join Dry Run", subtitle: "Your clone is about 5 minutes away" } },
           }}
         >
           <Header />

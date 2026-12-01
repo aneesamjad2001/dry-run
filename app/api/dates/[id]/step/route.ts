@@ -7,7 +7,7 @@ export const maxDuration = 120;
 
 // Run the next step of the dry run (one clone line, the director's twist, or the report).
 export async function POST(_req: Request, ctx: RouteContext<"/api/dates/[id]/step">) {
-  const v = await apiViewer({ needProfile: true });
+  const v = await apiViewer({ needProfile: true, guests: true });
   if (v instanceof Response) return v;
   const { id } = await ctx.params;
   try {

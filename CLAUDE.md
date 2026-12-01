@@ -9,6 +9,7 @@ Read README.md first. It covers the core task, the engine and the data access mo
 - RLS stays ON with no policies on every table. Schema changes are new files in `supabase/migrations/`.
 - The director's scene and every clone line pass `lib/guard.ts` before they are saved. Don't add a path that shows model output to the other person without it.
 - Each clone call sees only its own profile; the judge sees only the transcript. Keep it that way: it is the privacy model.
+- Access is UChicago-only by default. A guest (a verified email on another domain) gets only what answering an invite needs: `apiViewer({ guests: true })` and `requirePerson` mark those places in `lib/viewer.ts`. A new page or route stays members-only unless a guest truly needs it; Match Night, demo dates and creating invites never open to guests.
 - Two calls read more than one profile, and both may write only something that gives no profile away: the director (a neutral situation) and the Match Night matchmaker (an order of labels, never shown to anyone). Don't add a third without the same guarantee.
 - `lib/engine.ts` must stay free of Next-only imports (it runs from `scripts/eval.ts` under plain Node).
 - Free tiers only. Run `/security-review` before shipping.

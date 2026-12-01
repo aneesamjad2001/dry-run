@@ -43,7 +43,10 @@ export function StartPanel({ demos }: { demos: PublicPerson[] }) {
     <div className="space-y-8">
       <section className="rounded-2xl border border-accent/40 bg-card p-6 shadow-card">
         <h2 className="font-serif text-3xl">Invite someone you matched with</h2>
-        <p className="mt-1 text-muted">On Hinge, Tinder, at a party, wherever. They build their clone, then your clones go on a first date.</p>
+        <p className="mt-1 text-muted">
+          On Hinge, Tinder, at a party, wherever. They build their clone, then your clones go on a first date. They can sign up with any email:
+          they don&apos;t need to be a UChicago student.
+        </p>
         {!link ? (
           <form
             className="mt-5 flex flex-col gap-3 sm:flex-row"
