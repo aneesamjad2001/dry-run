@@ -2,8 +2,6 @@ import Link from "next/link";
 import { requireMember } from "@/lib/viewer";
 import { cleanNightCode, getNightView } from "@/lib/data";
 import { NightRoom } from "@/components/NightRoom";
-import { GoogleNotice } from "@/components/GoogleNotice";
-import { DIRECT_GOOGLE } from "@/lib/engine";
 
 export const metadata = { title: "Match Night" };
 
@@ -22,10 +20,5 @@ export default async function NightPage({ params }: PageProps<"/night/[code]">) 
       </div>
     );
   }
-  return (
-    <>
-      {DIRECT_GOOGLE && night.status === "open" && <GoogleNotice className="mx-auto mb-2 max-w-xl" />}
-      <NightRoom initial={night} />
-    </>
-  );
+  return <NightRoom initial={night} />;
 }

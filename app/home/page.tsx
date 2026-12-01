@@ -6,8 +6,6 @@ import { DeleteClone } from "@/components/DeleteClone";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { ContactEditor } from "@/components/ContactEditor";
 import { NightStart } from "@/components/NightStart";
-import { GoogleNotice } from "@/components/GoogleNotice";
-import { DIRECT_GOOGLE } from "@/lib/engine";
 import { Avatar, DemoTag } from "@/components/Avatar";
 
 export const metadata = { title: "My dry runs" };
@@ -29,8 +27,6 @@ export default async function Home() {
         <h1 className="font-serif text-5xl leading-tight">Hi {v.profile.name}.</h1>
         <p className="mt-2 text-muted">Who should your clone go on a first date with?</p>
       </section>
-
-      {DIRECT_GOOGLE && <GoogleNotice />}
 
       <StartPanel demos={demos} />
 

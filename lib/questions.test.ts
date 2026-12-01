@@ -35,7 +35,6 @@ test("where someone is at the university: one line for people, one sentence for 
   assert.equal(standingLine(phd), "PhD, years 3–4 · Physics");
   assert.equal(standingFact(phd), "Is a PhD student (years 3–4) in Physics.");
 
-  assert.equal(standingLine(cleanStanding({ level: "professional", field: "Law" })), "Professional school · Law");
   assert.equal(standingLine(cleanStanding({ level: "college" })), "Undergrad");
   // Nothing said: no line, and nothing for the clone to repeat.
   assert.equal(standingLine(cleanStanding({})), "");
@@ -56,7 +55,6 @@ test("a stored line reads back into its parts, including lines from the old free
     { level: "masters", year: "Second year", field: "Computer Science" },
     { level: "masters", year: "", field: "Public Policy" },
     { level: "phd", year: "Year 5+", field: "Physics" },
-    { level: "professional", year: "", field: "Law" },
   ]) {
     assert.deepEqual(parseStanding(standingLine(s)), s);
   }
@@ -65,6 +63,10 @@ test("a stored line reads back into its parts, including lines from the old free
   // Free text nobody could have predicted stays as their own words.
   assert.deepEqual(parseStanding("MPCS, part-time"), { level: "", year: "", field: "MPCS, part-time" });
   assert.deepEqual(parseStanding(""), { level: "", year: "", field: "" });
+  // "Law, business or med" was a level once. A line it stored stays as it was, and a page
+  // still open from then can't send that level any more.
+  assert.deepEqual(parseStanding("Professional school · Law"), { level: "", year: "", field: "Professional school · Law" });
+  assert.deepEqual(cleanStanding({ level: "professional", field: "Law" }), { level: "", year: "", field: "Law" });
 });
 
 test("a contact has to say who, not only where (people typed just \"instagram\" or \"phone number\")", () => {

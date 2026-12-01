@@ -31,7 +31,6 @@ export const LEVELS: { id: string; label: string; years: string[] }[] = [
   { id: "college", label: "Undergrad", years: ["First-year", "Second-year", "Third-year", "Fourth-year"] },
   { id: "masters", label: "Master's", years: ["First year", "Second year"] },
   { id: "phd", label: "PhD", years: ["Years 1–2", "Years 3–4", "Year 5+"] },
-  { id: "professional", label: "Law, business or med", years: [] },
   { id: "other", label: "Something else", years: [] },
 ];
 
@@ -59,9 +58,7 @@ export function standingLine(s: Standing): string {
         ? `Master's${year ? `, ${year}` : ""}`
         : s.level === "phd"
           ? `PhD${year ? `, ${year}` : ""}`
-          : s.level === "professional"
-            ? "Professional school"
-            : "";
+          : "";
   return [head, s.field].filter(Boolean).join(" · ").slice(0, 60);
 }
 
@@ -71,7 +68,6 @@ export function standingFact(s: Standing): string | null {
   if (s.level === "college") return `Is ${year ? `a ${year}` : "an"} undergraduate${s.field ? ` studying ${s.field}` : ""}.`;
   if (s.level === "masters") return `Is a ${year ? `${year.replace(" ", "-")} ` : ""}master's student${s.field ? ` in ${s.field}` : ""}.`;
   if (s.level === "phd") return `Is a PhD student${year ? ` (${year})` : ""}${s.field ? ` in ${s.field}` : ""}.`;
-  if (s.level === "professional") return `Is in professional school${s.field ? ` (${s.field})` : ""}.`;
   return s.field ? `Says this about what they do at the university: ${s.field}.` : null;
 }
 
@@ -88,8 +84,8 @@ export function parseStanding(line: string): Standing {
     const level = /^phd$/i.test(grad[1]) ? "phd" : "masters";
     return { level, year: yearOf(level, grad[2] ?? ""), field };
   }
-  if (/^professional school$/i.test(head)) return { level: "professional", year: "", field };
-  // Their own words from the old free-text box: keep them as the field.
+  // Their own words from the old free-text box: keep them as the field. A line from the
+  // "Law, business or med" choice, since removed ("Professional school · Law"), lands here too.
   return { level: "", year: "", field: line.trim().slice(0, MAX_FIELD) };
 }
 

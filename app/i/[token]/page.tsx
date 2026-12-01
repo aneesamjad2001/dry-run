@@ -4,8 +4,6 @@ import { getInvite } from "@/lib/data";
 import { getViewer } from "@/lib/viewer";
 import { Avatar } from "@/components/Avatar";
 import { InviteAnswer } from "@/components/InviteAnswer";
-import { GoogleNotice } from "@/components/GoogleNotice";
-import { DIRECT_GOOGLE } from "@/lib/engine";
 
 export const metadata = { title: "You're invited" };
 
@@ -44,7 +42,7 @@ export default async function InvitePage({ params }: PageProps<"/i/[token]">) {
       </h1>
       <ol className="mt-6 space-y-3 text-[15px]">
         <li>
-          <strong>1. You spend about 5 minutes on a few questions</strong> so your clone knows what you care about and how you text. Only your clone sees your
+          <strong>1. You spend about 5 minutes on a few questions</strong> so your clone knows what you care about and how you text. No other student sees your
           answers.
         </li>
         <li>
@@ -62,8 +60,6 @@ export default async function InvitePage({ params }: PageProps<"/i/[token]">) {
         </Link>{" "}
         first. It takes a minute.
       </p>
-
-      {DIRECT_GOOGLE && <GoogleNotice className="mt-6" />}
 
       <div className="mt-8">
         {!v ? (

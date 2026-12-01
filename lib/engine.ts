@@ -39,10 +39,10 @@ function modelList(v: string | undefined, fallback: string[]): string[] {
 // nothing changes.
 //
 // What it costs: on Google's free plan, Google may use what is sent to improve its
-// services and its reviewers may read it. The Gateway defaults avoid that. So the
-// interview page tells people when this is on (DIRECT_GOOGLE).
+// services and its reviewers may read it. The Gateway defaults avoid that. The app does
+// not show people a notice about it.
 const googleDirect = process.env.GOOGLE_GENERATIVE_AI_API_KEY ? createGoogleGenerativeAI() : null;
-export const DIRECT_GOOGLE = googleDirect !== null;
+const DIRECT_GOOGLE = googleDirect !== null;
 const DIRECT = "google-direct/";
 
 /** A model id as the AI SDK takes it. Gateway ids pass through; "google-direct/x" becomes Google's own model x. */

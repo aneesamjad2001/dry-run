@@ -72,8 +72,7 @@ tells us what a dry run costs, about two cents. So there is a second route. With
 Google's Gemini 3.5 and 3.1 Flash-Lite, and the Gateway models become the spare, tried
 when Google turns a call away. Google's free plan allows 15 requests a minute and 500 a
 day for each of the two models, so about 1,000 calls a day: roughly 55 to 60 dry runs.
-Unlike the Gateway models, Google's free plan lets Google use and review what is sent, so
-the interview page says so whenever this route is on.
+Unlike the Gateway models, Google's free plan lets Google use and review what is sent.
 
 **Clones are told not to guess.** A clone works only from what its person told it. Quick
 facts make the common dealbreaker topics certain, each clone asks about its own

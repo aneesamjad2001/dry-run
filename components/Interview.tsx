@@ -6,7 +6,6 @@ import { cleanFacts, cleanStanding, CONTACT_WAYS, contactLine, FACTS, LEVELS, MA
 import type { CloneProfile, FollowUp } from "@/lib/engine";
 import { ContactInput } from "./ContactInput";
 import { Dictate } from "./Dictate";
-import { GoogleNotice } from "./GoogleNotice";
 
 // The steps, in order: about you, quick facts (taps), the questions in your own words,
 // then up to three follow-ups written for this person once the questions are done.
@@ -83,8 +82,6 @@ type Props = {
   initial: Basics & { answers: string[]; facts: FactChoices };
   next: string | null;
   isRedo: boolean;
-  /** True while the app runs on Google's free AI plan, where Google may read and use what is sent (lib/engine.ts DIRECT_GOOGLE). */
-  reviewedByGoogle?: boolean;
   /** Names this person's saved draft in their browser: their own account id. */
   draftKey: string;
 };
@@ -109,7 +106,7 @@ export function Interview(props: Props) {
   return <InterviewForm {...props} />;
 }
 
-function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftKey }: Props) {
+function InterviewForm({ initial, next, isRedo, draftKey }: Props) {
   const router = useRouter();
   const fresh: Progress = {
     basics: { name: initial.name, standing: initial.standing, bio: initial.bio, contact: initial.contact },
@@ -261,7 +258,7 @@ function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftK
       <div className="py-6">
         <p className="text-sm font-medium uppercase tracking-wide text-muted">Your clone</p>
         <h1 className="mt-1 font-serif text-5xl leading-tight">Does this sound like you?</h1>
-        <p className="mt-3 text-muted">Only your clone uses this. Nobody else ever sees it, including the people you go on dry runs with.</p>
+        <p className="mt-3 text-muted">Only your clone uses this. No other student ever sees it, including the people you go on dry runs with.</p>
         <div className="mt-6 space-y-5 rounded-2xl border border-line bg-card p-6 shadow-card">
           <p className="text-lg">{clone.summary}</p>
           <Row label="Looking for">{clone.looking_for}</Row>
@@ -343,7 +340,6 @@ function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftK
               About 5 minutes. First the basics, then a few quick taps, then some questions in your own words. Answer like you&apos;re texting a
               friend: your clone will talk the way you write.
             </p>
-            {reviewedByGoogle && <GoogleNotice className="mt-4" />}
             <div className="mt-8 space-y-5">
               <Field label="First name" hint="What your dates will call you.">
                 <input className="field" value={basics.name} maxLength={40} autoComplete="given-name" required
@@ -397,9 +393,7 @@ function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftK
                 hint={
                   level?.id === "college"
                     ? "Optional. Your major, e.g. Economics"
-                    : level?.id === "professional"
-                      ? "Optional. e.g. Law, Booth, Pritzker"
-                      : level?.id === "other"
+                    : level?.id === "other"
                         ? "Optional. Or what you do here, e.g. Postdoc in chemistry"
                         : "Optional. Your program or field, e.g. Computer Science"
                 }
