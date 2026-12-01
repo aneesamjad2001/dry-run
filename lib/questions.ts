@@ -119,8 +119,15 @@ const JUST_A_WAY = new Set(
 export function contactLine(c: Contact): { line: string } | { error: string } {
   const value = (typeof c.value === "string" ? c.value : "").replace(/\s+/g, " ").trim();
   if (c.way === "instagram") {
-    // People paste "@name", a profile link, or "instagram: name". Keep the name.
-    const handle = value.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^(instagram|insta|ig)\s*[:\-]?\s*/i, "").replace(/^@/, "").replace(/[/?].*$/, "");
+    // People paste "@name", a profile link, or "instagram: name". Keep the name. The label is
+    // only a label when something separates it from the name: without that, the letters are
+    // the start of the handle itself ("igor" lost its "ig" and was refused; "ignacio.r" was
+    // saved as "@nacio.r").
+    const handle = value
+      .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "")
+      .replace(/^(instagram|insta|ig)(\s*[:\-]\s*|\s+)/i, "")
+      .replace(/^@/, "")
+      .replace(/[/?].*$/, "");
     if (!/^[A-Za-z0-9._]{1,30}$/.test(handle) || JUST_A_WAY.has(handle.toLowerCase())) return { error: "Type your Instagram handle, like alex.runs." };
     return { line: `@${handle} on Instagram` };
   }

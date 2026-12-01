@@ -110,3 +110,24 @@ test("a contact that can be tapped goes somewhere", () => {
   assert.equal(contactLink("Snapchat: alex.runs"), null);
   assert.equal(contactLink("instagram"), null);
 });
+
+test("an Instagram handle that starts with ig or insta keeps all its letters", () => {
+  const line = (value: string) => contactLine({ way: "instagram", value });
+  // The label used to be cut off even with nothing after it, which ate the start of real handles.
+  assert.deepEqual(line("igor"), { line: "@igor on Instagram" });
+  assert.deepEqual(line("ignacio.r"), { line: "@ignacio.r on Instagram" });
+  assert.deepEqual(line("instagramlover"), { line: "@instagramlover on Instagram" });
+  assert.deepEqual(line("insta_queen"), { line: "@insta_queen on Instagram" });
+  assert.deepEqual(line("https://instagram.com/igor/"), { line: "@igor on Instagram" });
+  assert.deepEqual(line("instagram.com/igor"), { line: "@igor on Instagram" });
+  // A label with a separator is still read as a label.
+  assert.deepEqual(line("ig: alex.runs"), { line: "@alex.runs on Instagram" });
+  assert.deepEqual(line("instagram - alex.runs"), { line: "@alex.runs on Instagram" });
+  assert.deepEqual(line("insta alex.runs"), { line: "@alex.runs on Instagram" });
+  assert.deepEqual(line("IG:@alex.runs"), { line: "@alex.runs on Instagram" });
+  // And the name of the app alone is still not a way to reach anyone.
+  for (const just of ["instagram", "insta", "ig", "IG", "@instagram"]) assert.ok("error" in line(just), just);
+  // A saved line reads back as usable, with a link to the right account.
+  assert.equal(contactWorks("@igor on Instagram"), true);
+  assert.deepEqual(contactLink("@ignacio.r on Instagram"), { href: "https://instagram.com/ignacio.r", label: "Open Instagram" });
+});
