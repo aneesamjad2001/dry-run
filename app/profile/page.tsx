@@ -46,8 +46,8 @@ export default async function ProfilePage() {
           </div>
         </div>
         <p className="mx-auto mt-3 max-w-sm text-center text-sm text-muted">
-          This card is what another student sees of you: someone you invite, or someone you&apos;re paired with. They also watch your clone talk to
-          theirs.
+          This card is what someone else sees of you: a person you invite, or people in a Match Night room with you. The one you&apos;re paired
+          with also watches your clone talk to theirs.
         </p>
         <div className="mt-6 rounded-2xl border border-line bg-card p-5">
           <PhotoPicker name={p.name} photo={photo} />

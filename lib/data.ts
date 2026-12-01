@@ -478,6 +478,9 @@ type MemberRow = {
   date_id: string | null;
 };
 type Face = { name: string; photo: string | null };
+// What people in a room see of each other when they tap a name: the card an invite already
+// shows (first name, photo, where they are at the university, their one line). Nothing private.
+type Card = Face & { year: string; bio: string };
 
 export type NightView = {
   code: string;
@@ -488,10 +491,10 @@ export type NightView = {
   joined: boolean;
   // A room is paired in rounds. Whoever a round leaves without a pair stays in the room,
   // new people join with the same code, and the host pairs again. So:
-  people: (Face & { me: boolean })[]; // who is waiting to be paired now: first names and photos only
+  people: (Card & { me: boolean })[]; // who is waiting to be paired now: their card, nothing private
   alreadyPaired: number; // how many people earlier rounds paired (a count only)
   ranked: number; // while matching: how many of the waiting people have been read so far
-  pair: (Face & { dateId: string }) | null; // mine, once I have one; it stays through later rounds
+  pair: (Card & { dateId: string }) | null; // mine, once I have one; it stays through later rounds
   pairsMade: number | null; // a count only: nobody sees who else was paired with whom
 };
 
@@ -570,13 +573,13 @@ export async function getNightView(code: string, userId: string): Promise<NightV
   if (!night) return null;
   const members = await nightMembers(night.id);
   const ids = [...new Set([night.host, ...members.map((m) => m.user_id)])];
-  const rows = check(await db().from("profiles").select("user_id, name, is_demo, photo_key").in("user_id", ids)) as Pick<
+  const rows = check(await db().from("profiles").select("user_id, name, year, bio, is_demo, photo_key").in("user_id", ids)) as Pick<
     ProfileRow,
-    "user_id" | "name" | "is_demo" | "photo_key"
+    "user_id" | "name" | "year" | "bio" | "is_demo" | "photo_key"
   >[];
-  const face = (id: string): Face => {
+  const face = (id: string): Card => {
     const p = rows.find((r) => r.user_id === id);
-    return { name: p?.name ?? "Someone", photo: p ? photoUrl(p) : null };
+    return { name: p?.name ?? "Someone", photo: p ? photoUrl(p) : null, year: p?.year ?? "", bio: p?.bio ?? "" };
   };
   const me = members.find((m) => m.user_id === userId);
   const waiting = members.filter((m) => !m.partner);

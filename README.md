@@ -21,8 +21,10 @@ Design, Build, Ship (MPCS 51238), Autumn 2026 · Anees Amjad · Focus: **AI**
 6. "Want to meet?" If you both say yes, you see each other's contact, and later we ask whether you met. The contact is a real handle, number or email: the interview asks for a way and then the handle itself and checks it, because a free-text box got answers like "instagram". It shows as a button that opens Instagram, a text or an email, and it can be changed from the home page without a new interview.
 7. Say whether the clone was you: rate it 1 to 5 (only you see that), and tap "Not me" under any line it said that you wouldn't. Your match sees those marks, so a clone's mistake doesn't stand as something you said.
 
-Photos are optional. If you add one, only the people you invite or do a dry run with can
-see it. The demo people have illustrated portraits.
+Photos are optional. If you add one, only the people you invite, do a dry run with, or share
+a Match Night room with can see it. In a room, tapping someone shows their card: first name,
+photo, where they are at the university and their one line, the same card an invite shows.
+Nothing private is on it, and the join screen says so before anyone joins. The demo people have illustrated portraits.
 
 **My profile (`/profile`)** shows a person everything Dry Run holds about them, and only to
 them: the card another student sees (photo, name, where they are at the university, their

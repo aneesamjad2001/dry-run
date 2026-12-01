@@ -19,7 +19,7 @@ async function squareJpeg(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.82);
 }
 
-// Optional photo. Shown to the person I invite and the people I do a dry run with.
+// Optional photo. Shown to the person I invite, the people I do a dry run with, and people in a Match Night room with me.
 export function PhotoPicker({ name, photo }: { name: string; photo: string | null }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -63,7 +63,7 @@ export function PhotoPicker({ name, photo }: { name: string; photo: string | nul
       <Avatar name={name} photo={current} size={64} />
       <div className="min-w-[11rem] flex-1">
         <p className="font-medium">{current ? "Your photo" : "Add a photo (optional)"}</p>
-        <p className="text-sm text-muted">Only the people you invite or do a dry run with can see it.</p>
+        <p className="text-sm text-muted">Only the people you invite, do a dry run with, or share a Match Night room with can see it.</p>
         {error && (
           <p role="alert" className="mt-1 text-sm text-red-700">
             {error}

@@ -353,7 +353,9 @@ function InterviewForm({ initial, next, isRedo, draftKey, invite = null, guest =
               {/* Not everyone is a "third-year": master's and PhD students are here too. */}
               <fieldset>
                 <legend className="font-medium">{guest ? "Are you a student?" : "Where are you at UChicago?"}</legend>
-                <p className="mb-2 text-sm text-muted">{guest ? "Optional. Shown to the person who invited you." : "Optional. Shown to the people you invite."}</p>
+                <p className="mb-2 text-sm text-muted">
+                  {guest ? "Optional. Shown to the person who invited you." : "Optional. Shown to the people you invite and to people in a Match Night room with you."}
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {LEVELS.map((l) => {
                     const on = basics.standing.level === l.id;
@@ -415,7 +417,7 @@ function InterviewForm({ initial, next, isRedo, draftKey, invite = null, guest =
                   </span>
                 )}
               </Field>
-              <Field label="One line about you" hint="Optional. Shown to the people you invite.">
+              <Field label="One line about you" hint={guest ? "Optional. Shown to the person who invited you." : "Optional. Shown to the people you invite and to people in a Match Night room with you."}>
                 <input className="field" value={basics.bio} maxLength={160}
                   onChange={(e) => setBasics({ ...basics, bio: e.target.value })} />
               </Field>

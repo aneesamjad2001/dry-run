@@ -38,6 +38,10 @@ export function NightRoom({ initial }: { initial: NightView }) {
   const origin = useOrigin();
   const [iAm, setIAm] = useState("");
   const [openTo, setOpenTo] = useState("everyone");
+  // Whose card is open in the list of people. Real people's ids never reach the browser,
+  // so a person is told apart by their place in the list, their name and their photo
+  // (two people called Alex with no photo are still two people).
+  const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pause, setPause] = useState<string | null>(null);
@@ -123,6 +127,8 @@ export function NightRoom({ initial }: { initial: NightView }) {
   }, [watching, url]);
 
   const count = night.people.length;
+  const keyOf = (p: { name: string; photo: string | null }, i: number) => `${i}|${p.name}|${p.photo ?? ""}`;
+  const card = night.people.find((p, i) => keyOf(p, i) === shown) ?? null;
   const title = night.name || `${night.hostName}'s Match Night`;
 
   return (
@@ -139,6 +145,8 @@ export function NightRoom({ initial }: { initial: NightView }) {
             <Avatar name={night.pair.name} photo={night.pair.photo} size={112} />
           </div>
           <p className="mt-4 font-serif text-5xl">{night.pair.name}</p>
+          {night.pair.year && <p className="mt-2 text-muted">{night.pair.year}</p>}
+          {night.pair.bio && <p className="mx-auto mt-3 max-w-sm rounded-2xl bg-soft px-4 py-3 text-[15px]">{night.pair.bio}</p>}
           <Link href={`/dates/${night.pair.dateId}`} className="btn btn-primary mt-7">
             Watch the date
           </Link>
@@ -196,7 +204,8 @@ export function NightRoom({ initial }: { initial: NightView }) {
             <p className="mt-2 text-sm text-muted">Here to find friends rather than a date? Choose Everyone.</p>
           </fieldset>
           <p className="mt-4 text-sm text-muted">
-            These two answers are only used to pair you. Nobody in the room sees them, or your clone&apos;s private profile, and you only ever see your own pair.
+            These two answers are only used to pair you. Nobody in the room sees them, or your clone&apos;s private profile. People in the room do see
+            your first name, your photo, where you are at UChicago and your one line.
           </p>
           <button className="btn btn-primary mt-6" disabled={busy} onClick={() => press({ action: "join", iAm, openTo })}>
             {busy ? "Joining…" : "I'm in"}
@@ -305,14 +314,45 @@ export function NightRoom({ initial }: { initial: NightView }) {
           {count === 0 ? (
             <p className="mt-2 text-muted">{night.alreadyPaired > 0 ? "Nobody waiting yet. Share the code." : "Nobody yet. Share the code."}</p>
           ) : (
-            <ul className="mt-3 flex flex-wrap gap-3">
-              {night.people.map((p, i) => (
-                <li key={i} className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pr-4 pl-1">
-                  <Avatar name={p.name} photo={p.photo} size={32} />
-                  <span className="text-sm">{p.me ? `${p.name} (you)` : p.name}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="mt-3 flex flex-wrap gap-3">
+                {night.people.map((p, i) => {
+                  const on = keyOf(p, i) === shown;
+                  return (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        aria-expanded={on}
+                        onClick={() => setShown(on ? null : keyOf(p, i))}
+                        className={`flex items-center gap-2 rounded-full border py-1 pr-4 pl-1 ${on ? "border-accent bg-accent-soft" : "border-line bg-card hover:bg-soft"}`}
+                      >
+                        <Avatar name={p.name} photo={p.photo} size={32} />
+                        <span className="text-sm">{p.me ? `${p.name} (you)` : p.name}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-2 text-sm text-muted">Tap someone to see their photo and their one line.</p>
+              {card && (
+                <div className="mt-4 max-w-xs overflow-hidden rounded-3xl border border-line bg-card shadow-card">
+                  {card.photo ? (
+                    // A plain <img>: a small private image behind our own route, as in Avatar.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={card.photo} alt={`${card.name}'s photo`} width={320} height={320} className="aspect-square w-full bg-soft object-cover" />
+                  ) : (
+                    <div className="grid aspect-[4/3] place-items-center bg-soft">
+                      <Avatar name={card.name} size={112} />
+                    </div>
+                  )}
+                  <div className="p-5">
+                    <p className="font-serif text-3xl leading-tight">{card.name}</p>
+                    {card.year && <p className="mt-1 text-sm text-muted">{card.year}</p>}
+                    {card.bio && <p className="mt-3 rounded-2xl rounded-tl-sm bg-soft px-4 py-3 text-[15px]">{card.bio}</p>}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
