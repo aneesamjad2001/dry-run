@@ -24,6 +24,11 @@ Design, Build, Ship (MPCS 51238), Autumn 2026 · Anees Amjad · Focus: **AI**
 Photos are optional. If you add one, only the people you invite or do a dry run with can
 see it. The demo people have illustrated portraits.
 
+**My profile (`/profile`)** shows a person everything Dry Run holds about them, and only to
+them: the card another student sees (photo, name, where they are at the university, their
+one line), how a match reaches them, what their clone knows, and their own answers word for
+word.
+
 **The sample date (`/sample`)** is one real dry run between two made-up students, saved in
 `lib/sample.ts` and played back line by line with its report. It needs no sign-in and makes
 no model calls, so anyone can see what a dry run is in a minute, even when the free models

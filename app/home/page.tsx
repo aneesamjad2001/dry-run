@@ -67,6 +67,9 @@ export default async function Home() {
           <PhotoPicker name={v.profile.name} photo={photoUrl(v.profile)} />
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
+          <Link href="/profile" className="btn btn-ghost">
+            See my whole profile
+          </Link>
           <Link href="/interview" className="btn btn-ghost">
             Update my answers
           </Link>

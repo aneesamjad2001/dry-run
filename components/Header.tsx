@@ -9,9 +9,12 @@ export function Header() {
           Dry <em className="text-accent">Run</em>
         </Link>
         <Show when="signed-in">
-          <nav className="flex items-center gap-5 text-sm">
+          <nav className="flex items-center gap-4 text-sm sm:gap-5">
             <Link href="/home" className="text-muted hover:text-fg">
               My dry runs
+            </Link>
+            <Link href="/profile" className="text-muted hover:text-fg">
+              My profile
             </Link>
             <UserButton />
           </nav>

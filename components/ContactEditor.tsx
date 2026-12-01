@@ -35,9 +35,9 @@ export function ContactEditor({ line }: { line: string }) {
   if (!editing) {
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1">
+        <p className="min-w-[11rem] flex-1">
           <span className="block font-medium">How a match reaches you</span>
-          <span className="block break-all text-[15px]">{current}</span>
+          <span className="block text-[15px] [overflow-wrap:anywhere]">{current}</span>
           <span className="block text-sm text-muted">Only shown when you both say you want to meet.</span>
         </p>
         <button className="btn btn-ghost" onClick={() => setEditing(true)}>

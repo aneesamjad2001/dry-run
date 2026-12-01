@@ -61,7 +61,7 @@ export function PhotoPicker({ name, photo }: { name: string; photo: string | nul
   return (
     <div className="flex flex-wrap items-center gap-4">
       <Avatar name={name} photo={current} size={64} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[11rem] flex-1">
         <p className="font-medium">{current ? "Your photo" : "Add a photo (optional)"}</p>
         <p className="text-sm text-muted">Only the people you invite or do a dry run with can see it.</p>
         {error && (
