@@ -10,10 +10,12 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/*.test.ts",
     "eval": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/eval.ts",
     "rejudge": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/rejudge.ts",
+    "stats": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/stats.ts",
     "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/check-models.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@ai-sdk/google": "4.0.129",
     "@clerk/nextjs": "7.9.21",
     "@supabase/supabase-js": "2.118.0",
     "ai": "^7.0.175",

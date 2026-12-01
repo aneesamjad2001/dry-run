@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FACTS, MAX_ANSWER, MIN_ANSWER, QUESTIONS, type FactChoices } from "@/lib/questions";
 import type { CloneProfile, FollowUp } from "@/lib/engine";
 import { Dictate } from "./Dictate";
+import { GoogleNotice } from "./GoogleNotice";
 
 type Basics = { name: string; year: string; bio: string; contact: string };
 
@@ -13,7 +14,18 @@ type Basics = { name: string; year: string; bio: string; contact: string };
 const FACTS_STEP = 1;
 const FIRST_Q = 2;
 
-export function Interview({ initial, next, isRedo }: { initial: Basics & { answers: string[]; facts: FactChoices }; next: string | null; isRedo: boolean }) {
+export function Interview({
+  initial,
+  next,
+  isRedo,
+  reviewedByGoogle = false,
+}: {
+  initial: Basics & { answers: string[]; facts: FactChoices };
+  next: string | null;
+  isRedo: boolean;
+  /** True while the app runs on Google's free AI plan, where Google may read and use what is sent (lib/engine.ts DIRECT_GOOGLE). */
+  reviewedByGoogle?: boolean;
+}) {
   const router = useRouter();
   const [basics, setBasics] = useState<Basics>({ name: initial.name, year: initial.year, bio: initial.bio, contact: initial.contact });
   const [answers, setAnswers] = useState<string[]>(initial.answers);
@@ -202,6 +214,7 @@ export function Interview({ initial, next, isRedo }: { initial: Basics & { answe
               About 5 minutes. First the basics, then a few quick taps, then some questions in your own words. Answer like you&apos;re texting a
               friend: your clone will talk the way you write.
             </p>
+            {reviewedByGoogle && <GoogleNotice className="mt-4" />}
             <div className="mt-8 space-y-5">
               <Field label="First name" hint="What your dates will call you.">
                 <input className="field" value={basics.name} maxLength={40} autoComplete="given-name" required

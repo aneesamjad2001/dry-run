@@ -23,6 +23,28 @@ const PHOTOS = {
   },
 };
 
+// Each finding was read at its source on 30 November 2026; docs/research.md has the rest.
+const WHY = [
+  {
+    choice: "It starts after you match.",
+    finding: "Three-quarters of Hinge daters surveyed have been stuck in chats that never turned into dates. That is the moment a dry run is for.",
+    source: "Hinge, 2026: a survey of 700+ people testing its date ideas",
+    href: "https://hinge.co/newsroom/date-ideas-feature",
+  },
+  {
+    choice: "There is nobody to swipe through.",
+    finding: "Across three studies, people got pickier with every profile they saw: the chance of a yes fell 27% from the first to the last.",
+    source: "Pronk & Denissen, 2020, Social Psychological and Personality Science",
+    href: "https://doi.org/10.1177/1948550619866189",
+  },
+  {
+    choice: "There is no score.",
+    finding: "In two speed-dating studies, more than 100 answers from each person could not predict which pairs would click.",
+    source: "Joel, Eastwick & Finkel, 2017, Psychological Science",
+    href: "https://doi.org/10.1177/0956797617714580",
+  },
+];
+
 export default async function Landing() {
   // Signed-in people can read this page too: the logo always brings you back here.
   const { userId } = await auth();
@@ -125,10 +147,25 @@ export default async function Landing() {
             conversation and not just a verdict.
           </p>
           <p className="mt-3">
-            And there&apos;s no score. Research says nobody can predict chemistry from a profile, so we don&apos;t pretend to. You get something to
-            talk about, and the rest is up to you two.
+            And there&apos;s no score. A dry run is a rehearsal, not a prediction: you get something to talk about, and the rest is up to you two.
           </p>
         </div>
+      </section>
+
+      <section>
+        <h2 className="font-serif text-4xl">Why it works this way</h2>
+        <p className="mt-3 text-muted">Three choices we made, and the finding behind each.</p>
+        <ul className="mt-6 grid gap-4 sm:grid-cols-3">
+          {WHY.map((w) => (
+            <li key={w.choice} className="flex flex-col rounded-2xl border border-line bg-card p-5">
+              <h3 className="font-semibold">{w.choice}</h3>
+              <p className="mt-2 flex-1 text-[15px]">{w.finding}</p>
+              <a className="mt-3 text-xs text-muted underline" href={w.href}>
+                {w.source}
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="grid items-center gap-8 md:grid-cols-[1fr_0.8fr]">

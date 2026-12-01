@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionAt, askedUnknown, dropEcho, cloneMessages, cloneSystem, openingEvent, turnNote, unknownTopics, TOTAL_STEPS, type DateEvent } from "./engine.ts";
+import { actionAt, askedUnknown, dropEcho, isOutOfCredit, isOverloaded, isProviderDown, isTimeout, modelFor, cloneMessages, cloneSystem, openingEvent, turnNote, unknownTopics, TOTAL_STEPS, type DateEvent } from "./engine.ts";
 
 test("schedule: scene 1, director, scene 2 (B first), judge, done", () => {
   const kinds = Array.from({ length: TOTAL_STEPS + 1 }, (_, i) => {
@@ -129,4 +129,52 @@ test("a clone that repeats the line it just heard keeps only its own answer (see
   assert.equal(dropEcho(`${heard}\n\non those trips, it's usually street food.`, heard), "on those trips, it's usually street food.");
   assert.equal(dropEcho("lol fair", "lol fair"), "lol fair", "short lines can honestly match");
   assert.equal(dropEcho("hi", undefined), "hi");
+});
+
+test("someone with no dealbreakers isn't sent looking for one (the easygoing pair in evals)", () => {
+  const base = { summary: "Third-year in film studies.", looking_for: "something real", values: [], conflict_style: "talks it out", money: "careful", interests: ["late screenings"], opinions: [], voice: "v", sample_lines: [] };
+  const none = cloneSystem({ name: "Owen", profile: { ...base, dealbreakers: [] } }, "Mina");
+  assert.match(none, /Dealbreakers: none/);
+  assert.match(none, /Owen has no dealbreakers\. Don't ask Mina about dealbreakers, and never call anything a dealbreaker/);
+  assert.doesNotMatch(none, /FIRST TWO messages/);
+  const some = cloneSystem({ name: "Owen", profile: { ...base, dealbreakers: ["A partner who smokes."] } }, "Mina");
+  assert.match(some, /ask about it in your FIRST TWO messages/);
+  assert.doesNotMatch(some, /has no dealbreakers/);
+});
+
+test("a slow model is told apart from a broken one", () => {
+  assert.equal(isTimeout(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" })), true);
+  assert.equal(isTimeout(new Error('Gateway request timed out: Cannot connect to API: HTTP/2: "headers timeout after 300000"')), true);
+  assert.equal(isTimeout({ name: "RetryError", lastError: { name: "TimeoutError" } }), true);
+  assert.equal(isTimeout(new Error("The judge couldn't write the report.")), false);
+  // Mentioning time is not a timeout: these must stay real errors, not endless retries.
+  assert.equal(isTimeout(new Error("canceling statement due to statement timeout")), false);
+  assert.equal(isTimeout(new Error("Time Out's clone said nothing.")), false);
+  assert.equal(isTimeout(undefined), false);
+});
+
+test("a provider with no credit left is told apart, so the next model gets the turn", () => {
+  assert.equal(isOutOfCredit(new Error("A positive credit balance is required for all requests, including BYOK, so fallback providers remain available.")), true);
+  assert.equal(isOutOfCredit({ statusCode: 402 }), true);
+  assert.equal(isOutOfCredit({ name: "RetryError", lastError: { statusCode: 402 } }), true);
+  assert.equal(isOutOfCredit(new Error("The judge couldn't write the report.")), false);
+});
+
+test("Gateway model ids pass through untouched", () => {
+  assert.equal(modelFor("openai/gpt-4.1-mini"), "openai/gpt-4.1-mini");
+});
+
+test("a swamped model is busy, not broken", () => {
+  assert.equal(isOverloaded(new Error("This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.")), true);
+  assert.equal(isOverloaded({ statusCode: 503 }), true);
+  assert.equal(isOverloaded(new Error("The judge couldn't write the report.")), false);
+});
+
+test("a provider that rejects our key or is failing hands over to the spare", () => {
+  assert.equal(isProviderDown({ statusCode: 403 }), true);
+  assert.equal(isProviderDown({ statusCode: 500 }), true);
+  assert.equal(isProviderDown({ name: "RetryError", lastError: { statusCode: 401 } }), true);
+  // Our own bad request stays a real error.
+  assert.equal(isProviderDown({ statusCode: 400 }), false);
+  assert.equal(isProviderDown(new Error("The judge couldn't write the report.")), false);
 });

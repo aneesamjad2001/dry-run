@@ -1,6 +1,6 @@
 import "server-only";
 import { AISDKError, APICallError, RetryError } from "ai";
-import { EngineError, RateLimitedError } from "./engine";
+import { EngineError, isTimeout, RateLimitedError } from "./engine";
 import { UserError } from "./data";
 
 /** Turns any thrown error into a JSON response the UI can show, without leaking internals. */
@@ -9,6 +9,12 @@ export function errorResponse(err: unknown): Response {
   // Every model is busy (free-tier rate limits). The UI waits retryAfter seconds and carries on.
   if (err instanceof RateLimitedError) return Response.json({ error: err.message, retryAfter: 15 }, { status: 429 });
   if (err instanceof EngineError) return Response.json({ error: err.message, retry: true }, { status: 502 });
+  // A model call that ran out of time is, to the person waiting, slow and not broken:
+  // the page waits and tries again. Logged, so a model that is always slow gets noticed.
+  if (isTimeout(err)) {
+    console.error("Model call timed out:", err instanceof Error ? err.message : err);
+    return Response.json({ error: new RateLimitedError().message, retryAfter: 5 }, { status: 429 });
+  }
   const cause = RetryError.isInstance(err) ? err.lastError : err;
   if (APICallError.isInstance(cause) && cause.statusCode === 429) {
     return Response.json({ error: "The clones are busy. Try again in a minute.", retry: true }, { status: 429 });

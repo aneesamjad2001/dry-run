@@ -7,7 +7,7 @@
 
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { CLONE_MODELS, SMART_MODELS } from "../lib/engine.ts";
+import { CLONE_MODELS, modelFor, SMART_MODELS } from "../lib/engine.ts";
 
 async function check(label: string, fn: () => Promise<string>) {
   const t = Date.now();
@@ -28,7 +28,7 @@ let ok = true;
 for (const model of CLONE_MODELS) {
   ok = (await check(`${model} replies in character`, async () => {
   const r = await generateText({
-    model,
+    model: modelFor(model),
     instructions: "You are Maya on a first date over coffee. She won't date a smoker. Reply in 1-2 short sentences, in character.",
     prompt: "Sam: honestly my favourite part of a shift is the smoke break after. you smoke?",
   });
@@ -39,7 +39,7 @@ for (const model of CLONE_MODELS) {
 for (const model of SMART_MODELS) {
   ok = (await check(`${model} returns structured output`, async () => {
   const r = await generateText({
-    model,
+    model: modelFor(model),
     output: Output.object({ schema: z.object({ clash: z.string(), starters: z.array(z.string()) }) }),
     prompt: "Maya won't date a smoker. Sam smokes after every shift and isn't quitting. Name the clash and give 2 conversation starters.",
   });

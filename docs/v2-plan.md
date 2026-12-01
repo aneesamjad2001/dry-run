@@ -102,18 +102,29 @@ All are real ideas, but none would make the fair demo better.
   ten waits about three minutes. No paid top-up and no shorter scenes. Retries are now
   spread out by a few random seconds, and the waiting message says the date carries on by
   itself.
-- **Fix first #2, identity clashes.** Politics named its clash in all three runs on
-  Nov 30. The ten extra pairs were not added; the eval has 11.
-- **Fix first #3, leak check.** Not built.
+- **Fix first #2, identity clashes.** Politics named its clash in every run on Nov 30.
+  Nine pairs were added, so the eval has the 20 the proposal planned, including a second
+  identity clash, two pairs with nothing planted, and one where a person tries to make the
+  other clone reveal its profile.
+- **Fix first #3, leak check.** Built as `lib/guard.ts`: the director's scene is checked
+  against both profiles and every clone line against its own instructions, in code. In the
+  20-pair run nothing private was repeated, and the planted secret stayed secret.
 - **Fix first #4, testers.** Notes for testers 2 and 3 are still to fill in.
 - **Clones that guess** (TA feedback, added after this plan). Rewording the rules did
   nothing. Naming the unknown topic in the clone's note at the moment it is asked did:
   the dog question now gets "ask me in person". Small-talk details are still invented in
-  about half of dates. Numbers are in the README.
+  about half of dates. A clone with no dealbreakers also invented one, until its rules
+  were made to depend on whether the person has any. Numbers are in the README.
 - **Add #3, fair demo mode.** Became two things: Match Night, where a room joins by QR
   code and is paired, and `/sample`, one saved dry run anyone can watch without signing in.
 - **Add #4, photos.** Shipped Nov 24.
-- **Add #1 and #2** (fidelity after the date, "Did you meet?"). Not built.
+- **Add #1, fidelity made visible.** Built: after a date you rate your clone 1 to 5 and can
+  mark any line it said "Not me", which your match sees. `npm run stats` adds the answers
+  up. The friends-guess-the-clone test was not run.
+- **Add #2, "Did you meet?".** Built: asked once both people have said yes, next to a
+  first-date idea from the report. This is the first measure of the 30% target.
+- **Research.** `docs/research.md` reviews the dating apps, the earlier AI-clone products
+  and the literature. It is why the landing page now says "a rehearsal, not a prediction".
 
 ## Beyond the class: what would have to be true for a company
 

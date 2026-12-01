@@ -43,8 +43,12 @@ type DateRow = {
   report: Report | null;
   a_meet: boolean | null;
   b_meet: boolean | null;
+  a_met?: Met | null; // "did you two meet?" (absent until the fidelity migration has run)
+  b_met?: Met | null;
   created_at: string;
 };
+
+export type Met = "yes" | "not_yet" | "no";
 
 export class UserError extends Error {
   constructor(message: string, public status = 400) {
@@ -196,7 +200,8 @@ export async function answerInvite(token: string, me: ProfileRow, accept: boolea
 // ---------------------------------------------------------------------------
 // Reading a dry run
 
-export type ViewEvent = { who: "me" | "them" | "director"; text: string; scene: 1 | 2 };
+/** `notMe`: the person whose clone said this line has marked it as something they wouldn't say. */
+export type ViewEvent = { who: "me" | "them" | "director"; text: string; scene: 1 | 2; notMe?: boolean };
 
 export type DateView = {
   id: string;
@@ -214,6 +219,8 @@ export type DateView = {
   myMeet: boolean | null;
   theirMeet: boolean | null; // only revealed once I've said yes
   contact: string | null; // only when both said yes
+  myRating: number | null; // "did your clone sound like you?", 1 to 5; mine only
+  myMet: Met | null; // "did you two meet?"; mine only
 };
 
 async function getDateRow(id: string): Promise<DateRow | null> {
@@ -231,6 +238,7 @@ async function toView(d: DateRow, userId: string): Promise<DateView> {
   const [mine, theirs] = await Promise.all([getProfile(userId), theirId ? getProfile(theirId) : null]);
   const myMeet = side === "a" ? d.a_meet : d.b_meet;
   const theirMeetRaw = side === "a" ? d.b_meet : d.a_meet;
+  const feedback = d.status === "done" ? await dateFeedback(d, userId) : { flagged: new Set<number>(), rating: null };
   const action = actionAt(d.step);
   const nextUp =
     d.status !== "running"
@@ -253,13 +261,43 @@ async function toView(d: DateRow, userId: string): Promise<DateView> {
     them: theirs ? publicPerson(theirs) : null,
     inviteeLabel: side === "a" ? d.invitee_label || null : null,
     inviteToken: side === "a" && d.status === "invited" ? d.invite_token : null,
-    events: d.events.map((e) => ({ who: e.speaker === "director" ? "director" : e.speaker === side ? "me" : "them", text: e.text, scene: e.scene })),
+    events: d.events.map((e, i) => ({
+      who: e.speaker === "director" ? "director" : e.speaker === side ? "me" : "them",
+      text: e.text,
+      scene: e.scene,
+      ...(feedback.flagged.has(i) ? { notMe: true } : {}),
+    })),
     report: d.status === "done" ? d.report : null,
     myMeet,
     // Only someone who said yes learns the other answer; a "no" learns nothing.
     theirMeet: myMeet === true ? theirMeetRaw : null,
     contact: myMeet === true && theirMeetRaw === true && theirs && !theirs.is_demo ? theirs.contact : null,
+    myRating: feedback.rating,
+    myMet: (side === "a" ? d.a_met : d.b_met) ?? null,
   };
+}
+
+/**
+ * What the two people have said about a finished date. A flag is shared: it is a person
+ * correcting what their own clone said, for the other to see. A rating is the caller's
+ * own and nobody else's is ever read here.
+ *
+ * Read softly: if the fidelity migration hasn't been run yet, the date still opens,
+ * just without feedback.
+ */
+async function dateFeedback(d: DateRow, userId: string): Promise<{ flagged: Set<number>; rating: number | null }> {
+  const [flags, rating] = await Promise.all([
+    db().from("line_flags").select("user_id, line").eq("date_id", d.id),
+    db().from("clone_ratings").select("rating").eq("date_id", d.id).eq("user_id", userId).maybeSingle(),
+  ]);
+  const owner = (line: number) => {
+    const s = d.events[line]?.speaker;
+    return s === "a" ? d.user_a : s === "b" ? d.user_b : null;
+  };
+  const flagged = new Set<number>();
+  // Only a flag from the person whose clone said the line counts.
+  for (const f of (flags.error ? [] : (flags.data ?? [])) as { user_id: string; line: number }[]) if (owner(f.line) === f.user_id) flagged.add(f.line);
+  return { flagged, rating: rating.error ? null : ((rating.data as { rating: number } | null)?.rating ?? null) };
 }
 
 export async function getDateView(id: string, userId: string): Promise<DateView | null> {
@@ -362,6 +400,58 @@ export async function answerMeet(id: string, userId: string, yes: boolean): Prom
   const rows = check(await db().from("dates").update({ [col]: yes }).eq("id", d.id).is(col, null).select("*")) as DateRow[];
   if (!rows.length) throw new UserError("You've already answered.", 409);
   return toView(rows[0], userId);
+}
+
+// ---------------------------------------------------------------------------
+// After the date: was the clone you, and did you meet? These are how the product's two
+// claims get measured with real people (scripts/stats.ts adds them up).
+
+async function finishedDate(id: string, userId: string): Promise<{ d: DateRow; side: "a" | "b" }> {
+  const d = await getDateRow(id);
+  const side = d && sideOf(d, userId);
+  if (!d || !side) throw new UserError("Dry run not found.", 404);
+  if (d.status !== "done") throw new UserError("Wait for the report first.");
+  return { d, side };
+}
+
+function saved<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) {
+    console.error("Feedback didn't save:", res.error.message);
+    throw new UserError("That didn't save. Try again in a moment.", 503);
+  }
+  return res.data;
+}
+
+/** "Did your clone sound like you?" 1 to 5. Private to the person, who can change it. */
+export async function rateClone(id: string, userId: string, rating: unknown): Promise<DateView> {
+  const { d } = await finishedDate(id, userId);
+  if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new UserError("Pick a number from 1 to 5.");
+  saved(await db().from("clone_ratings").upsert({ date_id: d.id, user_id: userId, rating }));
+  return toView(d, userId);
+}
+
+/** "That's not me": a person marks, or unmarks, a line their OWN clone said. Both people see the mark. */
+export async function flagLine(id: string, userId: string, line: unknown, notMe: unknown): Promise<DateView> {
+  const { d, side } = await finishedDate(id, userId);
+  if (typeof line !== "number" || !Number.isInteger(line) || d.events[line]?.speaker !== side) {
+    throw new UserError("You can only mark lines your own clone said.");
+  }
+  if (typeof notMe !== "boolean") throw new UserError("Say whether the line is you or not.");
+  saved(
+    !notMe
+      ? await db().from("line_flags").delete().eq("date_id", d.id).eq("user_id", userId).eq("line", line)
+      : await db().from("line_flags").upsert({ date_id: d.id, user_id: userId, line }),
+  );
+  return toView(d, userId);
+}
+
+/** "Did you two meet?" Asked once both have said yes. Private to the person, who can update it. */
+export async function answerMet(id: string, userId: string, met: unknown): Promise<DateView> {
+  const { d, side } = await finishedDate(id, userId);
+  if (met !== "yes" && met !== "not_yet" && met !== "no") throw new UserError("Pick one of the answers.");
+  if (d.a_meet !== true || d.b_meet !== true) throw new UserError("This is for after you've both said yes.");
+  const rows = saved(await db().from("dates").update({ [side === "a" ? "a_met" : "b_met"]: met }).eq("id", d.id).select("*")) as DateRow[];
+  return toView(rows[0] ?? d, userId);
 }
 
 // ---------------------------------------------------------------------------

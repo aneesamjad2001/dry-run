@@ -34,4 +34,9 @@ export default async function globalSetup() {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
   const { error } = await db.from("profiles").delete().in("user_id", ids);
   if (error) throw new Error(`Couldn't reset test users: ${error.message}`);
+  // Their daily counters too (clone builds, dry runs, rooms). Those live in a table of
+  // their own that outlasts a deleted clone, so after a few runs in one day the test
+  // students were told to "try again tomorrow" and the test waited for nothing.
+  const usage = await db.from("usage").delete().in("user_id", ids);
+  if (usage.error) throw new Error(`Couldn't reset the test users' daily counters: ${usage.error.message}`);
 }

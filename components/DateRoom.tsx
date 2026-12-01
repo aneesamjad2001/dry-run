@@ -80,6 +80,20 @@ export function DateRoom({ initial }: { initial: DateView }) {
     if (view.status === "running") bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [view.events.length, view.status]);
 
+  // "Not me": after the date, a person can mark a line their own clone said. The other
+  // person sees the mark, so a clone's mistake doesn't stand as something they said.
+  const [marking, setMarking] = useState<number | null>(null);
+  async function markLine(line: number, notMe: boolean) {
+    setMarking(line);
+    const res = await fetch(`/api/dates/${view.id}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ line, notMe }),
+    }).catch(() => null);
+    if (res?.ok) setView(await res.json());
+    setMarking(null);
+  }
+
   return (
     <div className="mx-auto max-w-xl py-4">
       <div className="flex items-center gap-3">
@@ -114,7 +128,21 @@ export function DateRoom({ initial }: { initial: DateView }) {
                 <span className="inline-block rounded-2xl bg-soft px-4 py-2">{e.text}</span>
               </p>
             ) : (
-              <Bubble key={i} mine={e.who === "me"} label={e.who === "me" ? "Your clone" : `${them}'s clone`}>
+              <Bubble
+                key={i}
+                mine={e.who === "me"}
+                label={e.who === "me" ? "Your clone" : `${them}'s clone`}
+                notMe={e.notMe}
+                foot={
+                  view.status !== "done" ? null : e.who === "me" ? (
+                    <button className="underline decoration-dotted underline-offset-2" disabled={marking === i} onClick={() => markLine(i, !e.notMe)}>
+                      {e.notMe ? "Marked as not you. Undo" : "Not me"}
+                    </button>
+                  ) : e.notMe ? (
+                    `${them} says their clone got this wrong`
+                  ) : null
+                }
+              >
                 {e.text}
               </Bubble>
             ),
@@ -145,6 +173,7 @@ export function DateRoom({ initial }: { initial: DateView }) {
 
       {view.report && <ReportCard report={view.report} title={`Before you meet ${them}`} />}
       {view.report && <Meet view={view} them={them} onChange={setView} />}
+      {view.report && <Fidelity view={view} them={them} onChange={setView} />}
       <div ref={bottom} />
     </div>
   );
@@ -160,13 +189,27 @@ function statusLine(v: DateView, them: string) {
   return "The date's over";
 }
 
-export function Bubble({ mine, label, children }: { mine: boolean; label: string; children: React.ReactNode }) {
+/** `notMe` fades a line its person has disowned; `foot` is the small print under the bubble. */
+export function Bubble({
+  mine,
+  label,
+  notMe,
+  foot,
+  children,
+}: {
+  mine: boolean;
+  label: string;
+  notMe?: boolean;
+  foot?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div className={`pop flex ${mine ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${mine ? "rounded-br-sm bg-me-soft" : "rounded-bl-sm bg-accent-soft"}`}>
+    <div className={`pop flex flex-col ${mine ? "items-end" : "items-start"}`}>
+      <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${mine ? "rounded-br-sm bg-me-soft" : "rounded-bl-sm bg-accent-soft"} ${notMe ? "opacity-55" : ""}`}>
         <span className={`block text-xs font-semibold ${mine ? "text-me" : "text-accent"}`}>{label}</span>
-        <span className="text-[15px] leading-snug">{children}</span>
+        <span className={`text-[15px] leading-snug ${notMe ? "line-through decoration-1" : ""}`}>{children}</span>
       </div>
+      {foot && <p className="mt-0.5 px-2 text-xs text-muted">{foot}</p>}
     </div>
   );
 }
@@ -263,6 +306,7 @@ export function ReportCard({ report: r, title }: { report: NonNullable<DateView[
       )}
 
       <h3 className="mt-6 font-semibold">Ask each other</h3>
+      <p className="text-sm text-muted">Take turns: you both answer each one.</p>
       <ul className="mt-2 space-y-2">
         {r.starters.map((s) => (
           <li key={s} className="rounded-2xl bg-soft px-4 py-2.5">
@@ -270,7 +314,16 @@ export function ReportCard({ report: r, title }: { report: NonNullable<DateView[
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-xs text-muted">Clones can show you what you&apos;d talk about. They can&apos;t predict chemistry; that part is up to you two.</p>
+
+      {r.date_idea && (
+        <>
+          <h3 className="mt-6 font-semibold">An idea for a first date</h3>
+          <p className="mt-2">{r.date_idea}</p>
+        </>
+      )}
+      <p className="mt-6 text-xs text-muted">
+        A dry run is a rehearsal, not a prediction. Clones can show you what you&apos;d talk about; chemistry is up to you two.
+      </p>
     </section>
   );
 }
@@ -298,6 +351,17 @@ function Meet({ view, them, onChange }: { view: DateView; them: string; onChange
     } catch {
       setFailed(true); // offline: the buttons come back so they can try again
     }
+    setBusy(false);
+  }
+
+  async function met(value: string) {
+    setBusy(true);
+    const res = await fetch(`/api/dates/${view.id}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ met: value }),
+    }).catch(() => null);
+    if (res?.ok) onChange(await res.json());
     setBusy(false);
   }
 
@@ -344,6 +408,32 @@ function Meet({ view, them, onChange }: { view: DateView; them: string; onChange
         <p className="mt-2">
           Reach {them} at <strong className="break-all">{view.contact}</strong>. Bring one of the questions above.
         </p>
+        {view.report?.date_idea && (
+          <p className="mt-3 rounded-2xl bg-soft px-4 py-3">
+            <span className="block text-xs font-semibold tracking-wide text-muted uppercase">An idea for it</span>
+            {view.report.date_idea}
+          </p>
+        )}
+        <p className="mt-3 text-sm text-muted">Don&apos;t let it turn back into a chat: suggest a day this week.</p>
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="font-medium">Did you two meet?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {MET.map((m) => (
+              <button key={m.value} className={`chip ${view.myMet === m.value ? "chip-on" : ""}`} aria-pressed={view.myMet === m.value} disabled={busy} onClick={() => met(m.value)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            {view.myMet === "yes"
+              ? "That's the whole point. Glad you did."
+              : view.myMet === "not_yet"
+                ? "Come back and tell us when you do."
+                : view.myMet === "no"
+                  ? "Thanks for telling us."
+                  : "Only you see your answer. Come back and tell us once you have."}
+          </p>
+        </div>
       </>
     );
   } else if (view.theirMeet === false) {
@@ -356,6 +446,63 @@ function Meet({ view, them, onChange }: { view: DateView; them: string; onChange
     );
   }
   return <section className="mt-6 rounded-3xl border border-accent/40 bg-card p-6">{body}</section>;
+}
+
+const MET = [
+  { value: "yes", label: "Yes" },
+  { value: "not_yet", label: "Not yet" },
+  { value: "no", label: "No" },
+];
+
+/**
+ * "Did your clone sound like you?" The product rests on the clone being you, so we ask
+ * the one person who knows. Their answer is private; lines they disown are not (see markLine).
+ */
+function Fidelity({ view, them, onChange }: { view: DateView; them: string; onChange: (v: DateView) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function rate(rating: number) {
+    setBusy(true);
+    setFailed(false);
+    const res = await fetch(`/api/dates/${view.id}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rating }),
+    }).catch(() => null);
+    if (res?.ok) onChange(await res.json());
+    else setFailed(true);
+    setBusy(false);
+  }
+
+  return (
+    <section className="mt-6 rounded-3xl border border-line bg-card p-6">
+      <h2 className="font-serif text-3xl">Did your clone sound like you?</h2>
+      <p className="mt-1 text-muted">Only you see this answer. It&apos;s how we find out whether clones are any good.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="How much your clone sounded like you, from 1 to 5">
+        <span className="text-sm text-muted">Not me</span>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} className={`chip ${view.myRating === n ? "chip-on" : ""}`} aria-pressed={view.myRating === n} aria-label={`${n} out of 5`} disabled={busy} onClick={() => rate(n)}>
+            {n}
+          </button>
+        ))}
+        <span className="text-sm text-muted">That&apos;s me</span>
+      </div>
+      {view.myRating !== null && (
+        <p className="mt-3 text-sm text-muted" role="status">
+          Thanks. You can change it.
+        </p>
+      )}
+      {failed && (
+        <p role="alert" className="mt-3 text-sm text-warn">
+          That didn&apos;t save. Try again in a moment.
+        </p>
+      )}
+      <p className="mt-3 text-sm text-muted">
+        Did it say something you never would? Tap &ldquo;Not me&rdquo; under that line{view.them?.isDemo ? "." : `, and ${them} will see that it wasn't you.`}
+      </p>
+    </section>
+  );
 }
 
 function Card({ children }: { children: React.ReactNode }) {

@@ -96,37 +96,36 @@ export const SAMPLE: Sample = {
   "report": {
     "aligned": [
       {
-        "point": "Both Leo and Priya enjoy exploring local vibes and coffee shops when traveling.",
-        "evidence": "Leo: \"when i travel, i love just exploring the local vibe, finding cool coffee shops, or just walking around.\"; Priya: \"nice, i’m so down for local spots, especially coffee shops.\""
+        "point": "Priya and Leo both enjoy exploring local coffee shops around Hyde Park.",
+        "evidence": "Priya: \"i’m a big fan of hyde park cafes myself.\""
       },
       {
-        "point": "Both agree that 'The Reg' is a superior spot for focused work.",
-        "evidence": "Priya: \"if you ever want to actually get work done, the Reg is way better than Harper—trust me on this one.\"; Leo: \"totally agree, The Reg is way better for getting stuff done.\""
+        "point": "Priya and Leo both prefer The Reg as a better place to get work done.",
+        "evidence": "Leo: \"totally agree, The Reg is way better for getting stuff done.\""
       },
       {
-        "point": "Both Leo and Priya prioritize communication and balance regarding spending and spontaneity in a relationship.",
-        "evidence": "Leo: \"balance matters—like can we talk it out if i feel like it’s too much?\"; Priya: \"if it’s too much, i’d want to talk about it, since balancing is important to me.\""
+        "point": "Priya and Leo both want to talk and find a balance around spontaneous plans and spending rather than ignore it.",
+        "evidence": "Leo: \"but balance matters—like can we talk it out if i feel like it’s too much?\""
       }
     ],
     "clashes": [
       {
-        "point": "Leo prioritizes spending on experiences and spontaneity, while Priya needs strict financial planning due to tuition and family support, making unpredictable costs a dealbreaker for her.",
-        "evidence": "Leo: \"i’m more of a spender on experiences and figure out the money part later.\"; Priya: \"spontaneous trips that rack up costs often would be a dealbreaker for me, if it means expecting me to keep up.\""
+        "point": "Priya needs predictable, budgeted travel and says spontaneous costly trips would be a dealbreaker, which clashes with Leo’s habit of saying yes to last‑minute trips.",
+        "evidence": "Priya: \"spontaneous trips that rack up costs often would be a dealbreaker for me, if it means expecting me to keep up.\""
       },
       {
-        "point": "Leo views spontaneity, especially for travel, as key to how he recharges, whereas Priya needs trips to fit her budget and be predictable, raising concerns about unexpected high costs.",
-        "evidence": "Leo: \"spontaneity is key for me, especially for travel.\"; Priya: \"i can't do trips where the cost is unpredictable or way higher than expected.\""
+        "point": "Leo values spontaneous trips as a way to recharge and would like a partner who’s open to them, which could pressure Priya given her financial responsibilities.",
+        "evidence": "Leo: \"i’d want a partner who’s down with spontaneous trips sometimes. it’s how i recharge.\""
       }
     ],
-    "open_questions": [
-      "Priya's concern about spontaneous trips having unpredictable or high costs was raised as a dealbreaker, and Leo did not fully clarify how he would address this specific aspect."
-    ],
+    "open_questions": [],
     "starters": [
-      "How can we find a balance between spontaneous travel and sticking to a budget?",
-      "When you say you 'figure out the money part later,' what does that usually look like?",
-      "What's your absolute favorite coffee shop to work or relax in?"
+      "What's your go-to Hyde Park coffee spot and what do you like about it?",
+      "When you plan a weekend trip, how do you decide the budget and who pays for what?",
+      "If a last-minute trip comes up, how would you handle saying yes or no so it doesn't stress the other person?"
     ],
+    "date_idea": "Walk the Hyde Park neighborhood and pop into a couple of local coffee shops, then sit at The Reg to compare favorite study spots.",
     "held_positions": true,
-    "summary": "Priya and Leo found common ground on travel preferences and work spots but have differing approaches to financial planning and spontaneity, especially regarding travel expenses."
+    "summary": "This date showed Priya and Leo both like Hyde Park coffee spots and value talking about money and plans, but they clash over spontaneous, potentially costly trips (Priya calls that a dealbreaker while Leo recharges on spontaneity)."
   }
 };

@@ -1,6 +1,7 @@
 import { requireViewer } from "@/lib/viewer";
 import { unpackAnswers } from "@/lib/questions";
 import { Interview } from "@/components/Interview";
+import { DIRECT_GOOGLE } from "@/lib/engine";
 
 export const metadata = { title: "Build your clone" };
 
@@ -21,6 +22,7 @@ export default async function InterviewPage({ searchParams }: PageProps<"/interv
     <Interview
       next={next}
       isRedo={!!p}
+      reviewedByGoogle={DIRECT_GOOGLE}
       initial={{
         name: p?.name ?? "",
         year: p?.year ?? "",

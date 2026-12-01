@@ -4,6 +4,8 @@ import { getInvite } from "@/lib/data";
 import { getViewer } from "@/lib/viewer";
 import { Avatar } from "@/components/Avatar";
 import { InviteAnswer } from "@/components/InviteAnswer";
+import { GoogleNotice } from "@/components/GoogleNotice";
+import { DIRECT_GOOGLE } from "@/lib/engine";
 
 export const metadata = { title: "You're invited" };
 
@@ -53,6 +55,15 @@ export default async function InvitePage({ params }: PageProps<"/i/[token]">) {
           meet, you swap contacts.
         </li>
       </ol>
+      <p className="mt-4 text-sm text-muted">
+        Not sure what this looks like?{" "}
+        <Link href="/sample" className="underline">
+          Watch a sample date
+        </Link>{" "}
+        first. It takes a minute.
+      </p>
+
+      {DIRECT_GOOGLE && <GoogleNotice className="mt-6" />}
 
       <div className="mt-8">
         {!v ? (

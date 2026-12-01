@@ -119,6 +119,16 @@ test("a new person does the whole core task, then invites a match", async ({ bro
 
   await alex.getByRole("button", { name: "Yes, I'd meet" }).click();
   await expect(alex.getByText(/Maya is a demo person/)).toBeVisible();
+
+  // After the date: was the clone Alex? A rating (private), and one line marked "not me".
+  await expect(alex.getByRole("heading", { name: "Ask each other" })).toBeVisible();
+  await alex.getByRole("button", { name: "4 out of 5" }).click();
+  await expect(alex.getByText("Thanks. You can change it.")).toBeVisible();
+  await alex.getByRole("button", { name: "Not me", exact: true }).first().click();
+  await expect(alex.getByRole("button", { name: "Marked as not you. Undo" })).toBeVisible();
+  await alex.reload(); // both are saved, not just shown
+  await expect(alex.getByRole("button", { name: "4 out of 5" })).toHaveAttribute("aria-pressed", "true");
+  await expect(alex.getByRole("button", { name: "Marked as not you. Undo" })).toBeVisible();
   await alex.screenshot({ path: `${SHOTS}/1-alex-7-meet.png`, fullPage: true });
 
   // ---- 2. Alex invites Sam --------------------------------------------------------------
@@ -156,6 +166,21 @@ test("a new person does the whole core task, then invites a match", async ({ bro
 
   // Sam's page polls, so it shows Alex's contact without a reload.
   await expect(sam.getByText("@alex.runs on Instagram")).toBeVisible({ timeout: 30_000 });
+
+  // Sam disowns a line his clone said. Alex sees that; Sam's rating stays Sam's.
+  await sam.getByRole("button", { name: "Not me", exact: true }).first().click();
+  await expect(sam.getByRole("button", { name: "Marked as not you. Undo" })).toBeVisible();
+  await sam.getByRole("button", { name: "2 out of 5" }).click();
+  await expect(sam.getByText("Thanks. You can change it.")).toBeVisible();
+  await alex.reload();
+  await expect(alex.getByText("Sam says their clone got this wrong")).toBeVisible();
+  for (const n of [1, 2, 3, 4, 5]) await expect(alex.getByRole("button", { name: `${n} out of 5` })).toHaveAttribute("aria-pressed", "false");
+  // Alex can't mark Sam's lines: only Alex's own carry the link.
+  await expect(alex.getByRole("button", { name: "Not me", exact: true })).toHaveCount(6);
+
+  // "Did you two meet?" comes once both said yes.
+  await sam.getByRole("button", { name: "Not yet" }).click();
+  await expect(sam.getByText("Come back and tell us when you do.")).toBeVisible();
   await sam.screenshot({ path: `${SHOTS}/4-sam-contact.png`, fullPage: true });
 
   // ---- 5. Alex adds a photo -----------------------------------------------------------------
