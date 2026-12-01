@@ -193,6 +193,7 @@ export function NightRoom({ initial }: { initial: NightView }) {
                 </button>
               ))}
             </div>
+            <p className="mt-2 text-sm text-muted">Here to find friends rather than a date? Choose Everyone.</p>
           </fieldset>
           <p className="mt-4 text-sm text-muted">
             These two answers are only used to pair you. Nobody in the room sees them, or your clone&apos;s private profile, and you only ever see your own pair.
