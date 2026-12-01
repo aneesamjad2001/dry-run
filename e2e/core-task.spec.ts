@@ -1,5 +1,6 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 import { ALEX, SAM } from "./users";
 
 // The core task, end to end, as brand-new people (global.setup deletes their clones first):
@@ -29,7 +30,9 @@ type Who = {
   line: string; // what people they invite see under their name
   knows: string; // what their clone is told about it
   bio: string;
-  contact: string;
+  way: string; // how a match reaches them: the chip they tap
+  reach: string; // what they type for it
+  contact: string; // the line a match sees
   facts: Record<string, string>;
   answers: string[];
 };
@@ -44,7 +47,15 @@ async function interview(page: Page, who: Who, shot: string, reloadMidway = fals
   await page.getByLabel("What do you study?").fill(who.field);
   await expect(page.getByText(`People you invite will see: ${who.line}`)).toBeVisible();
   await page.getByLabel("One line about you").fill(who.bio);
-  await page.getByLabel("How should a match reach you?").fill(who.contact);
+  // How a match reaches them. The name of an app alone is not a way to reach anyone.
+  const reach = page.getByRole("group", { name: "How should a match reach you?" });
+  await reach.getByRole("button", { name: "Something else" }).click();
+  await page.getByLabel("Where, and your name there").fill("instagram");
+  await expect(page.getByText("Say where and who, for example Snapchat: alex.runs.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+  await reach.getByRole("button", { name: who.way, exact: true }).click();
+  await page.getByLabel(who.way === "Instagram" ? "Your Instagram handle" : "Your email").fill(who.reach);
+  await expect(page.getByText(`A match who says yes too will see: ${who.contact}`)).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/${shot}-1-about.png`, fullPage: true });
   await page.getByRole("button", { name: "Next" }).click();
 
@@ -100,6 +111,8 @@ const ALEX_PROFILE = {
   line: "Third-year · Economics",
   knows: "Is a third-year undergraduate studying Economics.",
   bio: "Lake runs, cheap ramen, and arguing about the best study spot.",
+  way: "Instagram",
+  reach: "@alex.runs", // typed with the @, as people do
   contact: "@alex.runs on Instagram",
   facts: { "Do you smoke or vape?": "Never", "How do you eat?": "Everything", "Pets?": "Love them, none yet", "Kids someday?": "Yes" },
   answers: [
@@ -122,6 +135,8 @@ const SAM_PROFILE = {
   line: "Master's, second year · Anthropology",
   knows: "Is a second-year master's student in Anthropology.",
   bio: "Fourteen countries, film cameras, live music at the Empty Bottle.",
+  way: "Email",
+  reach: "sam.e2e@example.com",
   contact: "sam.e2e@example.com",
   facts: { "Do you smoke or vape?": "Sometimes", "How do you eat?": "Vegetarian", "Coffee?": "Tea person", "Friday night?": "Out" },
   answers: [
@@ -154,6 +169,25 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   await expect(alex.getByLabel("What do you study?")).toHaveValue("Economics");
   await alex.goto("/home");
   await expect(alex.getByRole("heading", { name: "Hi Alex." })).toBeVisible();
+
+  // How a match reaches Alex is on the home page, and can be changed without a new interview.
+  await expect(alex.getByText("@alex.runs on Instagram")).toBeVisible();
+  await alex.getByRole("button", { name: "Change it" }).click();
+  await alex.getByRole("group", { name: "How should a match reach you?" }).getByRole("button", { name: "Phone" }).click();
+  await expect(alex.getByRole("button", { name: "Save" })).toBeDisabled(); // nothing typed yet
+  await alex.getByLabel("Your number").fill("773 555 0123");
+  await alex.getByRole("button", { name: "Save" }).click();
+  // Saved, not just previewed: the box closes and shows the new line.
+  await expect(alex.getByRole("button", { name: "Change it" })).toBeVisible();
+  await expect(alex.getByText("773 555 0123 (call or text)")).toBeVisible();
+  await alex.reload();
+  await expect(alex.getByText("773 555 0123 (call or text)")).toBeVisible();
+  await alex.getByRole("button", { name: "Change it" }).click();
+  await alex.getByRole("group", { name: "How should a match reach you?" }).getByRole("button", { name: "Instagram" }).click();
+  await alex.getByLabel("Your Instagram handle").fill("https://www.instagram.com/alex.runs/"); // a pasted profile link works too
+  await alex.getByRole("button", { name: "Save" }).click();
+  await expect(alex.getByRole("button", { name: "Change it" })).toBeVisible();
+  await expect(alex.getByText("@alex.runs on Instagram")).toBeVisible();
   await alex.screenshot({ path: `${SHOTS}/1-alex-4-home.png`, fullPage: true });
 
   await alex.getByRole("button", { name: "Start a dry run with Maya" }).click();
@@ -212,10 +246,12 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   await expect(alex.getByRole("heading", { name: "Before you meet Sam" })).toBeVisible();
   await alex.getByRole("button", { name: "Yes, I'd meet" }).click();
   await expect(alex.getByText("sam.e2e@example.com")).toBeVisible();
+  await expect(alex.getByRole("link", { name: "Write an email" })).toHaveAttribute("href", "mailto:sam.e2e@example.com");
   await alex.screenshot({ path: `${SHOTS}/4-alex-contact.png`, fullPage: true });
 
   // Sam's page polls, so it shows Alex's contact without a reload.
   await expect(sam.getByText("@alex.runs on Instagram")).toBeVisible({ timeout: 30_000 });
+  await expect(sam.getByRole("link", { name: "Open Instagram" })).toHaveAttribute("href", "https://instagram.com/alex.runs");
 
   // Sam disowns a line his clone said. Alex sees that; Sam's rating stays Sam's.
   await sam.getByRole("button", { name: "Not me", exact: true }).first().click();
@@ -290,6 +326,41 @@ test("a new person does the whole core task, then invites a match", async ({ bro
   await expect(sam.getByText("your clone is going on a first date with")).toBeVisible({ timeout: 30_000 }); // Sam's room polls too
   await expect(sam.getByRole("link", { name: "Watch the date" })).toBeVisible();
   await sam.screenshot({ path: `${SHOTS}/6-sam-3-pair.png`, fullPage: true });
+
+  // ---- 7. The same room, a second round ---------------------------------------------------
+  // "Host one" again is the same room, not a new code.
+  await alex.goto("/home");
+  await alex.getByRole("link", { name: /Alex's Match Night/ }).click();
+  await alex.waitForURL(new RegExp(`/night/${code}$`));
+  await alex.getByRole("button", { name: "Open the next round" }).click();
+  // Alex keeps Sam; the room is open again under the same code, with nobody waiting yet.
+  await expect(alex.getByText("your clone is going on a first date with")).toBeVisible();
+  await expect(alex.getByText("2 people already paired tonight.")).toBeVisible();
+  await expect(alex.getByRole("button", { name: "Close the room and pair everyone" })).toBeDisabled();
+  await alex.goto("/home");
+  await alex.getByRole("button", { name: "Host one" }).click();
+  await alex.waitForURL(new RegExp(`/night/${code}$`)); // the open room, not another one
+
+  // Two more people arrive (two of the made-up demo students stand in for them).
+  const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+  const room = await db.from("nights").select("id").eq("code", code).single();
+  expect(room.error).toBeNull();
+  const joinAs = async (id: string) => expect((await db.from("night_members").insert({ night_id: room.data!.id, user_id: id })).error).toBeNull();
+  await joinAs("demo_maya");
+  await expect(alex.getByRole("heading", { name: "Waiting to be paired · 1" })).toBeVisible({ timeout: 15_000 });
+  await expect(alex.getByRole("button", { name: "Close the room and pair everyone" })).toBeDisabled(); // one person can't be paired
+  await joinAs("demo_leo");
+  await expect(alex.getByRole("heading", { name: "Waiting to be paired · 2" })).toBeVisible({ timeout: 15_000 });
+  await alex.screenshot({ path: `${SHOTS}/7-alex-1-round-two.png`, fullPage: true });
+  await alex.getByRole("button", { name: "Close the room and pair everyone" }).click();
+  await expect(alex.getByRole("heading", { name: "2 pairs made so far" })).toBeVisible({ timeout: 180_000 });
+  // The second round paired only the two who were waiting: Alex and Sam still have each other.
+  await expect(alex.getByText("Sam", { exact: true })).toBeVisible();
+  const pairs = await db.from("night_members").select("user_id, partner").eq("night_id", room.data!.id);
+  const partnerOf = Object.fromEntries((pairs.data ?? []).map((m) => [m.user_id, m.partner]));
+  expect(partnerOf["demo_maya"]).toBe("demo_leo");
+  expect(partnerOf["demo_leo"]).toBe("demo_maya");
+  await alex.screenshot({ path: `${SHOTS}/7-alex-2-two-rounds.png`, fullPage: true });
 
   // The pair is an ordinary dry run.
   await sam.getByRole("link", { name: "Watch the date" }).click();

@@ -1,8 +1,8 @@
 import { buildProfile } from "@/lib/engine";
-import { DAILY_BUILD_LIMIT, deleteProfile, saveProfile, takeQuota } from "@/lib/data";
+import { DAILY_BUILD_LIMIT, deleteProfile, saveProfile, takeQuota, updateContact } from "@/lib/data";
 import { apiViewer } from "@/lib/viewer";
 import { errorResponse, readJson } from "@/lib/api";
-import { readInterview } from "@/lib/interview";
+import { readContact, readInterview } from "@/lib/interview";
 import { factLines, packAnswers } from "@/lib/questions";
 
 export const maxDuration = 120;
@@ -22,6 +22,20 @@ export async function POST(req: Request) {
     const clone = await buildProfile(i.name, typed, [...i.about, ...factLines(i.facts)]);
     await saveProfile(v.userId, { name: i.name, year: i.year, bio: i.bio, contact: i.contact, answers, clone });
     return Response.json({ clone });
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+// Change how a match reaches me, without rebuilding my clone. { reach: { way, value } }
+export async function PATCH(req: Request) {
+  const v = await apiViewer({ needProfile: true });
+  if (v instanceof Response) return v;
+  const contact = readContact(await readJson(req));
+  if (typeof contact !== "string") return Response.json({ error: contact.error }, { status: 400 });
+  try {
+    await updateContact(v.userId, contact);
+    return Response.json({ contact });
   } catch (err) {
     return errorResponse(err);
   }

@@ -77,6 +77,11 @@ export async function saveProfile(userId: string, p: Omit<ProfileRow, "user_id" 
   check(await db().from("profiles").upsert({ user_id: userId, ...p, is_demo: false }));
 }
 
+/** Changes only how a match reaches this person. The clone and their answers stay as they are. */
+export async function updateContact(userId: string, contact: string): Promise<void> {
+  check(await db().from("profiles").update({ contact }).eq("user_id", userId).eq("is_demo", false));
+}
+
 export async function deleteProfile(userId: string): Promise<void> {
   // Cascades to every dry run they were part of.
   check(await db().from("profiles").delete().eq("user_id", userId).eq("is_demo", false));
@@ -459,7 +464,7 @@ export async function answerMet(id: string, userId: string, met: unknown): Promi
 // clone profile is used to order the others (privately), Gale-Shapley pairs the room,
 // and each pair gets an ordinary dry run. See lib/matching.ts.
 
-const MAX_NIGHT_PEOPLE = 24; // also bounds the model calls a night can make: one per person
+const MAX_NIGHT_PEOPLE = 24; // people waiting to be paired at once; also bounds a round's model calls: one per person
 const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L to misread
 const NIGHT_CODE = /^[A-Z2-9]{5}$/;
 
@@ -481,9 +486,12 @@ export type NightView = {
   hostName: string;
   isHost: boolean;
   joined: boolean;
-  people: (Face & { me: boolean })[]; // who is in the room: first names and photos only
-  ranked: number; // while matching: how many people have been read so far
-  pair: (Face & { dateId: string }) | null; // mine, once matched
+  // A room is paired in rounds. Whoever a round leaves without a pair stays in the room,
+  // new people join with the same code, and the host pairs again. So:
+  people: (Face & { me: boolean })[]; // who is waiting to be paired now: first names and photos only
+  alreadyPaired: number; // how many people earlier rounds paired (a count only)
+  ranked: number; // while matching: how many of the waiting people have been read so far
+  pair: (Face & { dateId: string }) | null; // mine, once I have one; it stays through later rounds
   pairsMade: number | null; // a count only: nobody sees who else was paired with whom
 };
 
@@ -501,6 +509,15 @@ async function nightMembers(nightId: string): Promise<MemberRow[]> {
 }
 
 export async function createNight(me: ProfileRow, name: string): Promise<string> {
+  // One room for one event. Pressing "Host one" again used to make another room with
+  // another code each time, and people ended up in different ones. If this person already
+  // has a room open from today, that is the room.
+  const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  const open = check(
+    await db().from("nights").select("code").eq("host", me.user_id).eq("status", "open").gte("created_at", since).order("created_at", { ascending: false }).limit(1),
+  ) as { code: string }[];
+  if (open.length) return open[0].code;
+
   await takeQuota(me.user_id, "nights", DAILY_NIGHT_LIMIT, "You've opened a lot of rooms today. Try again tomorrow.");
   for (let attempt = 0; attempt < 4; attempt++) {
     const code = Array.from(randomBytes(5), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("");
@@ -533,7 +550,7 @@ export async function listMyNights(userId: string): Promise<NightSummary[]> {
   ]);
   const count = (id: string) => ((check(members) as { night_id: string }[]) ?? []).filter((m) => m.night_id === id).length;
   const hostName = (id: string) => ((check(hosts) as { user_id: string; name: string }[]) ?? []).find((h) => h.user_id === id)?.name ?? "Someone";
-  return nights.map((n) => ({
+  const all = nights.map((n) => ({
     code: n.code,
     title: n.name || `${hostName(n.host)}'s Match Night`,
     status: n.status,
@@ -541,6 +558,11 @@ export async function listMyNights(userId: string): Promise<NightSummary[]> {
     joined: joined.has(n.id),
     people: count(n.id),
   }));
+  // Rooms I opened that nobody ever joined are clutter, except the newest: that one is
+  // where "Host one" takes me.
+  const empty = (n: NightSummary) => n.isHost && n.status === "open" && n.people === 0;
+  const newestEmpty = all.find(empty);
+  return all.filter((n) => !empty(n) || n === newestEmpty);
 }
 
 export async function getNightView(code: string, userId: string): Promise<NightView | null> {
@@ -557,6 +579,8 @@ export async function getNightView(code: string, userId: string): Promise<NightV
     return { name: p?.name ?? "Someone", photo: p ? photoUrl(p) : null };
   };
   const me = members.find((m) => m.user_id === userId);
+  const waiting = members.filter((m) => !m.partner);
+  const paired = members.length - waiting.length;
   return {
     code: night.code,
     name: night.name,
@@ -564,19 +588,23 @@ export async function getNightView(code: string, userId: string): Promise<NightV
     hostName: face(night.host).name,
     isHost: night.host === userId,
     joined: !!me,
-    people: members.map((m) => ({ ...face(m.user_id), me: m.user_id === userId })),
-    ranked: members.filter((m) => m.ranking).length,
-    pair: night.status === "matched" && me?.partner && me.date_id ? { ...face(me.partner), dateId: me.date_id } : null,
-    pairsMade: night.status === "matched" ? members.filter((m) => m.partner).length / 2 : null,
+    people: waiting.map((m) => ({ ...face(m.user_id), me: m.user_id === userId })),
+    alreadyPaired: paired,
+    ranked: waiting.filter((m) => m.ranking).length,
+    pair: me?.partner && me.date_id ? { ...face(me.partner), dateId: me.date_id } : null,
+    pairsMade: paired ? Math.floor(paired / 2) : null,
   };
 }
 
 export async function joinNight(code: string, me: ProfileRow, iAm: unknown, openTo: unknown): Promise<void> {
   const night = await getNight(code);
   if (!night) throw new UserError("That code doesn't match a Match Night.", 404);
-  if (night.status !== "open") throw new UserError("This Match Night has already started.", 409);
+  if (night.status !== "open") throw new UserError("The pairs are being made right now. Ask the host to open the next round, then join.", 409);
   const members = await nightMembers(night.id);
-  if (members.length >= MAX_NIGHT_PEOPLE && !members.some((m) => m.user_id === me.user_id)) throw new UserError("This room is full.", 409);
+  const waiting = members.filter((m) => !m.partner);
+  if (waiting.length >= MAX_NIGHT_PEOPLE && !members.some((m) => m.user_id === me.user_id)) {
+    throw new UserError("This round is full. Ask the host to pair it, then join the next one.", 409);
+  }
   check(
     await db().from("night_members").upsert({
       night_id: night.id,
@@ -590,12 +618,29 @@ export async function joinNight(code: string, me: ProfileRow, iAm: unknown, open
 export async function leaveNight(code: string, userId: string): Promise<void> {
   const night = await getNight(code);
   if (!night || night.status !== "open") throw new UserError("The pairs are already being made.", 409);
-  check(await db().from("night_members").delete().eq("night_id", night.id).eq("user_id", userId));
+  // Only someone still waiting can leave: a pair that has been made stays made.
+  check(await db().from("night_members").delete().eq("night_id", night.id).eq("user_id", userId).is("partner", null));
 }
 
 /**
- * The host's browser calls this until the night is matched. Each call does one thing:
- * close the room, read one more person (one model call), or publish the pairs.
+ * The next round. The room opens again under the same code: whoever the last round left
+ * without a pair is still in it, new people can join, and the host pairs again. People
+ * who already have a pair keep it and sit this one out.
+ */
+export async function reopenNight(code: string, userId: string): Promise<void> {
+  const night = await getNight(code);
+  if (!night) throw new UserError("That code doesn't match a Match Night.", 404);
+  if (night.host !== userId) throw new UserError("Only the host can open the next round.", 403);
+  if (night.status !== "matched") return;
+  // Last round's orders were made among last round's people: the ones still waiting are read again.
+  check(await db().from("night_members").update({ ranking: null }).eq("night_id", night.id).is("partner", null));
+  check(await db().from("nights").update({ status: "open" }).eq("id", night.id).eq("status", "matched"));
+}
+
+/**
+ * The host's browser calls this until the round is matched. Each call does one thing:
+ * close the room, read one more person (one model call), or publish the pairs. Only the
+ * people still waiting take part: a pair made in an earlier round is left alone.
  */
 export async function stepNight(code: string, userId: string): Promise<void> {
   const night = await getNight(code);
@@ -603,9 +648,9 @@ export async function stepNight(code: string, userId: string): Promise<void> {
   if (night.host !== userId) throw new UserError("Only the host can start the matching.", 403);
   if (night.status === "matched") return;
 
-  const members = await nightMembers(night.id);
+  const members = (await nightMembers(night.id)).filter((m) => !m.partner);
   if (night.status === "open") {
-    if (members.length < 2) throw new UserError("You need at least two people in the room.");
+    if (members.length < 2) throw new UserError("You need at least two people waiting to be paired.");
     check(await db().from("nights").update({ status: "matching" }).eq("id", night.id).eq("status", "open"));
     return;
   }

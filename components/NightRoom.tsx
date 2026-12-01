@@ -7,7 +7,9 @@ import { JoinQr } from "./JoinQr";
 import type { NightView } from "@/lib/data";
 
 // One Match Night room. Everyone in it sees who else is here; the host closes the room,
-// and then each person sees only their own pair.
+// and then each person sees only their own pair. A room is paired in rounds: whoever a
+// round leaves without a pair stays in it, new people join with the same code, and the
+// host opens the next round. One room, and one QR code, lasts a whole event.
 
 const I_AM = [
   { value: "woman", label: "A woman" },
@@ -100,8 +102,10 @@ export function NightRoom({ initial }: { initial: NightView }) {
     };
   }, [driving, act, runId]);
 
-  // Everyone else just watches the room.
-  const watching = night.status === "open" || (night.status === "matching" && !night.isHost);
+  // Everyone else just watches the room. That includes someone a round left without a
+  // pair: their page has to notice when the next round opens.
+  const waitingForNextRound = night.status === "matched" && night.joined && !night.pair && !night.isHost;
+  const watching = night.status === "open" || (night.status === "matching" && !night.isHost) || waitingForNextRound;
   useEffect(() => {
     if (!watching) return;
     let misses = 0;
@@ -127,6 +131,21 @@ export function NightRoom({ initial }: { initial: NightView }) {
         <p className="text-sm font-medium tracking-wide text-muted uppercase">Match Night</p>
         <h1 className="mt-1 font-serif text-5xl leading-tight">{title}</h1>
       </header>
+
+      {night.pair && (
+        <section className="rounded-2xl border border-accent/40 bg-card p-8 text-center shadow-card">
+          <p className="text-muted">Tonight, your clone is going on a first date with</p>
+          <div className="mt-5 flex justify-center">
+            <Avatar name={night.pair.name} photo={night.pair.photo} size={112} />
+          </div>
+          <p className="mt-4 font-serif text-5xl">{night.pair.name}</p>
+          <Link href={`/dates/${night.pair.dateId}`} className="btn btn-primary mt-7">
+            Watch the date
+          </Link>
+          <p className="mt-4 text-sm text-muted">Then go and find {night.pair.name}. They&apos;re somewhere in this room.</p>
+          {night.status !== "matched" && <p className="mt-3 text-sm text-muted">The room is open for another round. Your pair stays yours.</p>}
+        </section>
+      )}
 
       {night.status === "open" && (
         <section className="rounded-2xl border border-accent/40 bg-card p-6 text-center shadow-card">
@@ -184,7 +203,7 @@ export function NightRoom({ initial }: { initial: NightView }) {
         </section>
       )}
 
-      {night.status === "open" && night.joined && (
+      {night.status === "open" && night.joined && !night.pair && (
         <p className="rounded-2xl bg-soft px-5 py-4">
           You&apos;re in. {night.isHost ? "Close the room when everyone has joined." : `Waiting for ${night.hostName} to close the room.`} If you
           leave this page, the room is on your home page under &ldquo;Your rooms&rdquo;.{" "}
@@ -212,27 +231,17 @@ export function NightRoom({ initial }: { initial: NightView }) {
         </section>
       )}
 
-      {night.status === "matched" && night.pair && (
-        <section className="rounded-2xl border border-accent/40 bg-card p-8 text-center shadow-card">
-          <p className="text-muted">Tonight, your clone is going on a first date with</p>
-          <div className="mt-5 flex justify-center">
-            <Avatar name={night.pair.name} photo={night.pair.photo} size={112} />
-          </div>
-          <p className="mt-4 font-serif text-5xl">{night.pair.name}</p>
-          <Link href={`/dates/${night.pair.dateId}`} className="btn btn-primary mt-7">
-            Watch the date
-          </Link>
-          <p className="mt-4 text-sm text-muted">Then go and find {night.pair.name}. They&apos;re somewhere in this room.</p>
-        </section>
-      )}
-
       {night.status === "matched" && !night.pair && (
         <section className="rounded-2xl border border-line bg-card p-6">
           <h2 className="font-serif text-3xl">{night.joined ? "No pair for you this round" : "The pairs are made"}</h2>
           <p className="mt-2 text-muted">
             {night.joined
-              ? "It happens when the numbers don't work out, and it says nothing about you. Try a dry run with a demo person, or join the next round."
-              : `${night.pairsMade} ${night.pairsMade === 1 ? "pair is" : "pairs are"} watching their clones' first dates.`}
+              ? `It happens when the numbers don't work out, and it says nothing about you. You're still in the room: ${
+                  night.isHost ? "open the next round below when more people arrive" : `when ${night.hostName} opens the next round`
+                }${night.isHost ? ", and you'll be paired with them." : ", you'll be paired with the people who join. Keep this page open."} Meanwhile, try a dry run with a demo person.`
+              : `${night.pairsMade ?? 0} ${night.pairsMade === 1 ? "pair is" : "pairs are"} watching their clones' first dates. ${
+                  night.isHost ? "" : `To join, ask ${night.hostName} to open the next round.`
+                }`}
           </p>
           <Link href="/home" className="btn btn-ghost mt-5">
             Back to my dry runs
@@ -240,10 +249,19 @@ export function NightRoom({ initial }: { initial: NightView }) {
         </section>
       )}
 
-      {night.status === "matched" && night.isHost && night.pair && (
-        <p className="text-center text-sm text-muted">
-          {night.pairsMade} {night.pairsMade === 1 ? "pair" : "pairs"} made tonight.
-        </p>
+      {night.status === "matched" && night.isHost && (
+        <section className="rounded-2xl border border-line bg-card p-6">
+          <h2 className="font-serif text-3xl">
+            {night.pairsMade ?? 0} {night.pairsMade === 1 ? "pair" : "pairs"} made so far
+          </h2>
+          <p className="mt-2 text-muted">
+            More people arriving, or someone left without a pair? Open the next round. The same code keeps working, anyone who wasn&apos;t paired
+            stays in line, and you pair again when you&apos;re ready.
+          </p>
+          <button className="btn btn-primary mt-5" disabled={busy} onClick={() => press({ action: "again" })}>
+            Open the next round
+          </button>
+        </section>
       )}
 
       {error && (
@@ -269,13 +287,15 @@ export function NightRoom({ initial }: { initial: NightView }) {
         </p>
       )}
 
-      {night.status !== "matched" && (
+      {(night.status !== "matched" || count > 0) && (
         <section>
           <h2 className="font-semibold">
-            In the room <span className="font-normal text-muted">· {count}</span>
+            {night.status === "matched" ? "Waiting for the next round" : night.alreadyPaired > 0 ? "Waiting to be paired" : "In the room"}{" "}
+            <span className="font-normal text-muted">· {count}</span>
           </h2>
+          {night.alreadyPaired > 0 && <p className="mt-1 text-sm text-muted">{night.alreadyPaired} people already paired tonight.</p>}
           {count === 0 ? (
-            <p className="mt-2 text-muted">Nobody yet. Share the code.</p>
+            <p className="mt-2 text-muted">{night.alreadyPaired > 0 ? "Nobody waiting yet. Share the code." : "Nobody yet. Share the code."}</p>
           ) : (
             <ul className="mt-3 flex flex-wrap gap-3">
               {night.people.map((p, i) => (
@@ -294,7 +314,13 @@ export function NightRoom({ initial }: { initial: NightView }) {
           <button className="btn btn-primary" disabled={busy || count < 2} onClick={() => press({ action: "next" })}>
             Close the room and pair everyone
           </button>
-          <p className="mt-2 text-sm text-muted">{count < 2 ? "You need at least two people in the room." : "Nobody can join after this."}</p>
+          <p className="mt-2 text-sm text-muted">
+            {count < 2
+              ? night.alreadyPaired > 0
+                ? "You need at least two people waiting to be paired."
+                : "You need at least two people in the room."
+              : "Joining pauses while the pairs are made. You can open another round afterwards for anyone who arrives later."}
+          </p>
         </section>
       )}
     </div>

@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { cleanFacts, cleanStanding, FACTS, LEVELS, MAX_ANSWER, MAX_FIELD, MIN_ANSWER, QUESTIONS, standingLine, type FactChoices, type Standing } from "@/lib/questions";
+import { cleanFacts, cleanStanding, CONTACT_WAYS, contactLine, FACTS, LEVELS, MAX_ANSWER, MAX_FIELD, MIN_ANSWER, NO_CONTACT, QUESTIONS, standingLine, type Contact, type FactChoices, type Standing } from "@/lib/questions";
 import type { CloneProfile, FollowUp } from "@/lib/engine";
+import { ContactInput } from "./ContactInput";
 import { Dictate } from "./Dictate";
 import { GoogleNotice } from "./GoogleNotice";
 
@@ -12,7 +13,7 @@ import { GoogleNotice } from "./GoogleNotice";
 const FACTS_STEP = 1;
 const FIRST_Q = 2;
 
-type Basics = { name: string; standing: Standing; bio: string; contact: string };
+type Basics = { name: string; standing: Standing; bio: string; contact: Contact };
 type Asked = FollowUp & { answer: string };
 /** Everything a person has entered so far, and where they are in the interview. */
 type Progress = { basics: Basics; answers: string[]; facts: FactChoices; followUps: Asked[] | null; step: number };
@@ -46,7 +47,12 @@ function loadDraft(key: string): Progress | null {
     const last = FIRST_Q + QUESTIONS.length + (followUps?.length ?? 0) - 1;
     const step = Number.isInteger(d.step) ? Math.min(Math.max(d.step as number, 0), last) : 0;
     return {
-      basics: { name: text(b.name, 40), standing: cleanStanding(b.standing), bio: text(b.bio, 160), contact: text(b.contact, 120) },
+      basics: {
+        name: text(b.name, 40),
+        standing: cleanStanding(b.standing),
+        bio: text(b.bio, 160),
+        contact: CONTACT_WAYS.some((w) => w.id === b.contact?.way) ? { way: b.contact!.way, value: text(b.contact!.value, 100) } : NO_CONTACT,
+      },
       answers,
       facts: cleanFacts(d.facts),
       followUps,
@@ -134,7 +140,7 @@ function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftK
   const lastStep = FIRST_Q + total + (followUps?.length ?? 0) - 1;
   const canNext =
     step === 0
-      ? basics.name.trim().length > 0 && basics.contact.trim().length > 0
+      ? basics.name.trim().length > 0 && "line" in contactLine(basics.contact)
       : onQuestion
         ? current.trim().length >= MIN_ANSWER
         : true; // quick facts and follow-ups can be skipped
@@ -166,7 +172,7 @@ function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftK
     name: basics.name,
     standing: basics.standing,
     bio: basics.bio,
-    contact: basics.contact,
+    reach: basics.contact,
     answers,
     facts,
     followUps: (followUps ?? []).map((f) => ({ question: f.q, answer: f.answer })),
@@ -414,10 +420,7 @@ function InterviewForm({ initial, next, isRedo, reviewedByGoogle = false, draftK
                 <input className="field" value={basics.bio} maxLength={160}
                   onChange={(e) => setBasics({ ...basics, bio: e.target.value })} />
               </Field>
-              <Field label="How should a match reach you?" hint="Instagram, phone, or email. Only shown if you BOTH say you want to meet.">
-                <input className="field" value={basics.contact} maxLength={120} required
-                  onChange={(e) => setBasics({ ...basics, contact: e.target.value })} />
-              </Field>
+              <ContactInput value={basics.contact} onChange={(contact) => setBasics({ ...basics, contact })} />
             </div>
           </>
         ) : step === FACTS_STEP ? (

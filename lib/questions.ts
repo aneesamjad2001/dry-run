@@ -93,6 +93,85 @@ export function parseStanding(line: string): Standing {
   return { level: "", year: "", field: line.trim().slice(0, MAX_FIELD) };
 }
 
+// ---------------------------------------------------------------------------
+// How a match reaches you
+//
+// A free-text box got answers like "instagram" or "phone number": the name of an app with
+// no handle or number in it. When both people then said yes, there was nothing to reach
+// each other with. So people pick a way, type the handle, number or address, and it is
+// checked. It is still stored as one line in profiles.contact, the line a match sees:
+//   "@alex.runs on Instagram"   "773 555 0123 (call or text)"   "alex@uchicago.edu"
+
+export const CONTACT_WAYS: { id: string; label: string; ask: string; hint: string }[] = [
+  { id: "instagram", label: "Instagram", ask: "Your Instagram handle", hint: "Just the handle, e.g. alex.runs" },
+  { id: "phone", label: "Phone", ask: "Your number", hint: "For a call or a text, e.g. 773 555 0123" },
+  { id: "email", label: "Email", ask: "Your email", hint: "e.g. alex@uchicago.edu" },
+  { id: "other", label: "Something else", ask: "Where, and your name there", hint: "e.g. Snapchat: alex.runs" },
+];
+
+/** `way` is a CONTACT_WAYS id; `value` is what they typed for it. */
+export type Contact = { way: string; value: string };
+export const NO_CONTACT: Contact = { way: "", value: "" };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Words that name a way of reaching someone without saying who or where.
+const JUST_A_WAY = new Set(
+  "a an and at by call cell contact dm dms discord email facebook fb gmail handle hit id ig imessage insta instagram is it its line linkedin mail me message messenger mine mobile my no number numbers on or phone reach signal snap snapchat telegram text texting the tiktok to twitter up username via wechat whatsapp x".split(" "),
+);
+
+/** The line a match will see, or what is missing from what they typed. */
+export function contactLine(c: Contact): { line: string } | { error: string } {
+  const value = (typeof c.value === "string" ? c.value : "").replace(/\s+/g, " ").trim();
+  if (c.way === "instagram") {
+    // People paste "@name", a profile link, or "instagram: name". Keep the name.
+    const handle = value.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^(instagram|insta|ig)\s*[:\-]?\s*/i, "").replace(/^@/, "").replace(/[/?].*$/, "");
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(handle) || JUST_A_WAY.has(handle.toLowerCase())) return { error: "Type your Instagram handle, like alex.runs." };
+    return { line: `@${handle} on Instagram` };
+  }
+  if (c.way === "phone") {
+    const digits = value.replace(/\D/g, "");
+    if (digits.length < 7 || digits.length > 15 || /[A-Za-z]/.test(value)) return { error: "That doesn't look like a full phone number." };
+    return { line: `${value.replace(/[^\d+()\- ]/g, "").trim()} (call or text)` };
+  }
+  if (c.way === "email") {
+    if (!EMAIL.test(value) || value.length > 100) return { error: "That doesn't look like an email address." };
+    return { line: value };
+  }
+  if (c.way === "other") {
+    const said = value.toLowerCase().split(/[^a-z0-9._@+]+/).filter(Boolean);
+    // It has to say who, not only where: something that isn't just the name of an app.
+    if (value.length < 4 || !said.some((w) => !JUST_A_WAY.has(w))) return { error: "Say where and who, for example Snapchat: alex.runs." };
+    return { line: value.slice(0, 100) };
+  }
+  return { error: "Pick how a match can reach you." };
+}
+
+/** Reads a stored line back into its parts, including lines from the old free-text box. */
+export function parseContact(line: string): Contact {
+  const text = line.trim();
+  const insta = /^@([A-Za-z0-9._]{1,30}) on Instagram$/i.exec(text);
+  if (insta) return { way: "instagram", value: insta[1] };
+  if (EMAIL.test(text)) return { way: "email", value: text };
+  const number = text.replace(/\s*\(call or text\)$/i, "");
+  if (!/[A-Za-z]/.test(number) && number.replace(/\D/g, "").length >= 7) return { way: "phone", value: number };
+  return text ? { way: "other", value: text } : NO_CONTACT;
+}
+
+/** False for a stored line that a match couldn't use ("instagram", "my number"). */
+export function contactWorks(line: string): boolean {
+  return "line" in contactLine(parseContact(line));
+}
+
+/** Where tapping the contact goes, when there is somewhere to go. */
+export function contactLink(line: string): { href: string; label: string } | null {
+  const c = parseContact(line);
+  if (!("line" in contactLine(c))) return null;
+  if (c.way === "instagram") return { href: `https://instagram.com/${c.value}`, label: "Open Instagram" };
+  if (c.way === "phone") return { href: `sms:${c.value.replace(/[^\d+]/g, "")}`, label: "Send a text" };
+  if (c.way === "email") return { href: `mailto:${c.value}`, label: "Write an email" };
+  return null;
+}
+
 export const MIN_ANSWER = 3;
 export const MAX_ANSWER = 800;
 export const MAX_FOLLOW_UPS = 3;

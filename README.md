@@ -18,7 +18,7 @@ Design, Build, Ship (MPCS 51238), Autumn 2026 · Anees Amjad · Focus: **AI**
 3. Invite your match with a link, or try a demo person first.
 4. Watch the two clones on a first date, live.
 5. Read "Before you meet…": where you click, what's worth talking about, what's still to find out, three questions you both answer, and an idea for a first date. No score.
-6. "Want to meet?" If you both say yes, you see each other's contact, and later we ask whether you met.
+6. "Want to meet?" If you both say yes, you see each other's contact, and later we ask whether you met. The contact is a real handle, number or email: the interview asks for a way and then the handle itself and checks it, because a free-text box got answers like "instagram". It shows as a button that opens Instagram, a text or an email, and it can be changed from the home page without a new interview.
 7. Say whether the clone was you: rate it 1 to 5 (only you see that), and tap "Not me" under any line it said that you wouldn't. Your match sees those marks, so a clone's mistake doesn't stand as something you said.
 
 Photos are optional. If you add one, only the people you invite or do a dry run with can
@@ -108,6 +108,12 @@ meet (skippable; skipped means everyone). When the host closes the room:
 2. The room is split in two so that as many mutually open pairs as possible cross the
    split, and **Gale-Shapley** pairs the two sides. Anyone left over goes round again.
 3. Each pair gets an ordinary dry run. You see only your own pair.
+
+A room is paired in rounds, so one room and one QR code last a whole event. Whoever a
+round leaves without a pair (an odd number, or nobody mutually open) stays in the room.
+New people join with the same code, the host opens the next round, and only the people
+still waiting are paired; a pair that has been made is left alone. "Host one" goes back to
+your open room instead of making another, and the home page lists your rooms.
 
 The result is stable across the split: no two people on opposite sides would both
 rather have each other. It is one model call per person, at most 24 people a room.

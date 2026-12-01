@@ -1,5 +1,5 @@
 import { requireViewer } from "@/lib/viewer";
-import { parseStanding, unpackAnswers } from "@/lib/questions";
+import { parseContact, parseStanding, unpackAnswers } from "@/lib/questions";
 import { Interview } from "@/components/Interview";
 import { DIRECT_GOOGLE } from "@/lib/engine";
 
@@ -28,7 +28,7 @@ export default async function InterviewPage({ searchParams }: PageProps<"/interv
         name: p?.name ?? "",
         standing: parseStanding(p?.year ?? ""),
         bio: p?.bio ?? "",
-        contact: p?.contact ?? "",
+        contact: parseContact(p?.contact ?? ""),
         answers: saved.core,
         facts: saved.facts,
       }}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Avatar, DemoTag } from "./Avatar";
 import type { DateView } from "@/lib/data";
+import { contactLink } from "@/lib/questions";
 
 // The live view. While the date is running, this page asks the server for one step at
 // a time and shows each line as it arrives. Either person's open tab can drive it; the
@@ -408,6 +409,11 @@ function Meet({ view, them, onChange }: { view: DateView; them: string; onChange
         <p className="mt-2">
           Reach {them} at <strong className="break-all">{view.contact}</strong>. Bring one of the questions above.
         </p>
+        {contactLink(view.contact) && (
+          <a className="btn btn-primary mt-4" href={contactLink(view.contact)!.href} target="_blank" rel="noreferrer">
+            {contactLink(view.contact)!.label}
+          </a>
+        )}
         {view.report?.date_idea && (
           <p className="mt-3 rounded-2xl bg-soft px-4 py-3">
             <span className="block text-xs font-semibold tracking-wide text-muted uppercase">An idea for it</span>

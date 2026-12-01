@@ -1,4 +1,4 @@
-import { cleanNightCode, getNightView, joinNight, leaveNight, stepNight } from "@/lib/data";
+import { cleanNightCode, getNightView, joinNight, leaveNight, reopenNight, stepNight } from "@/lib/data";
 import { apiViewer } from "@/lib/viewer";
 import { errorResponse, readJson } from "@/lib/api";
 
@@ -21,6 +21,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/nights/[code]">
 }
 
 // { action: "join", iAm?, openTo? } | { action: "leave" } | { action: "next" } (host: close the room / do the next bit of matching)
+// | { action: "again" } (host: open the next round)
 export async function POST(req: Request, ctx: RouteContext<"/api/nights/[code]">) {
   const v = await apiViewer({ needProfile: true });
   if (v instanceof Response) return v;
@@ -30,6 +31,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/nights/[code]">
     if (body.action === "join") await joinNight(code, v.profile!, body.iAm, body.openTo);
     else if (body.action === "leave") await leaveNight(code, v.userId);
     else if (body.action === "next") await stepNight(code, v.userId);
+    else if (body.action === "again") await reopenNight(code, v.userId);
     else return Response.json({ error: "Unknown action." }, { status: 400 });
     return await view(code, v.userId);
   } catch (err) {

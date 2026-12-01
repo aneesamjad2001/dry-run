@@ -4,6 +4,7 @@ import { listDemoPeople, listMyDates, listMyNights, photoUrl } from "@/lib/data"
 import { StartPanel } from "@/components/StartPanel";
 import { DeleteClone } from "@/components/DeleteClone";
 import { PhotoPicker } from "@/components/PhotoPicker";
+import { ContactEditor } from "@/components/ContactEditor";
 import { NightStart } from "@/components/NightStart";
 import { GoogleNotice } from "@/components/GoogleNotice";
 import { DIRECT_GOOGLE } from "@/lib/engine";
@@ -63,6 +64,9 @@ export default async function Home() {
       <section className="rounded-2xl border border-line bg-card p-5">
         <h2 className="font-semibold">Your clone</h2>
         <p className="mt-1 text-[15px] text-muted">{v.profile.clone.summary}</p>
+        <div className="mt-5 border-t border-line pt-5">
+          <ContactEditor line={v.profile.contact} />
+        </div>
         <div className="mt-5 border-t border-line pt-5">
           <PhotoPicker name={v.profile.name} photo={photoUrl(v.profile)} />
         </div>

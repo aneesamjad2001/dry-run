@@ -1,6 +1,6 @@
 import "server-only";
 import { str } from "./api";
-import { cleanFacts, cleanStanding, MAX_ANSWER, MAX_FOLLOW_UPS, MIN_ANSWER, QUESTIONS, standingFact, standingLine, type FactChoices } from "./questions";
+import { cleanFacts, cleanStanding, contactLine, contactWorks, MAX_ANSWER, MAX_FOLLOW_UPS, MIN_ANSWER, QUESTIONS, standingFact, standingLine, type FactChoices } from "./questions";
 
 // Reads and checks what the interview form sends. Both interview routes use it, so the
 // follow-up interviewer and the clone builder see exactly the same, validated answers.
@@ -41,14 +41,32 @@ export function readInterview(body: Record<string, unknown>): InterviewInput | {
   const standing = body.standing && typeof body.standing === "object" ? cleanStanding(body.standing) : null;
   const fact = standing ? standingFact(standing) : null;
 
+  const contact = readContact(body);
+  if (typeof contact !== "string") return contact;
+
   return {
     name,
     year: standing ? standingLine(standing) : str(body.year, 60),
     about: fact ? [fact] : [],
     bio: str(body.bio, 160),
-    contact: str(body.contact, 120),
+    contact,
     core,
     facts: cleanFacts(body.facts),
     followUps,
   };
+}
+
+/**
+ * How a match reaches them, as the line a match will see. It has to say who they are
+ * there: "instagram" alone is turned away. An older page still open in someone's browser
+ * sends free text (`contact`) instead of a way and a value (`reach`); it gets the same check.
+ */
+export function readContact(body: Record<string, unknown>): string | { error: string } {
+  if (body.reach && typeof body.reach === "object") {
+    const r = body.reach as Record<string, unknown>;
+    const made = contactLine({ way: str(r.way, 20), value: str(r.value, 100) });
+    return "line" in made ? made.line : { error: made.error };
+  }
+  const line = str(body.contact, 120);
+  return contactWorks(line) ? line : { error: "Add how a match can reach you: your handle, number or email, not just the name of the app." };
 }

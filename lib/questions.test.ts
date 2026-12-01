@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFacts, cleanStanding, factLines, packAnswers, parseStanding, QUESTIONS, standingFact, standingLine, unpackAnswers } from "./questions.ts";
+import { cleanFacts, cleanStanding, contactLine, contactLink, contactWorks, factLines, parseContact, packAnswers, parseStanding, QUESTIONS, standingFact, standingLine, unpackAnswers } from "./questions.ts";
 
 test("quick facts: only real options survive, and each becomes one sentence", () => {
   const facts = cleanFacts({ smoking: "Never", food: "Vegetarian", pets: "a dragon", made_up: "x", coffee: 3 });
@@ -65,4 +65,46 @@ test("a stored line reads back into its parts, including lines from the old free
   // Free text nobody could have predicted stays as their own words.
   assert.deepEqual(parseStanding("MPCS, part-time"), { level: "", year: "", field: "MPCS, part-time" });
   assert.deepEqual(parseStanding(""), { level: "", year: "", field: "" });
+});
+
+test("a contact has to say who, not only where (people typed just \"instagram\" or \"phone number\")", () => {
+  // The name of an app is not a way to reach anyone.
+  for (const [way, value] of [["other", "instagram"], ["other", "phone number"], ["other", "my insta"], ["other", "dm me on ig"], ["instagram", "instagram"], ["instagram", ""], ["phone", "phone"], ["phone", "12345"], ["email", "email"], ["email", "alex@uchicago"], ["", "@alex.runs"]]) {
+    assert.ok("error" in contactLine({ way, value }), `${way}: "${value}" should not pass`);
+  }
+  // What people actually paste for Instagram all comes out the same.
+  for (const value of ["alex.runs", "@alex.runs", " @alex.runs ", "https://www.instagram.com/alex.runs/", "instagram.com/alex.runs?igsh=abc", "insta: alex.runs", "ig - alex.runs"].map((v) => v.replace(/^instagram\.com/, "https://instagram.com"))) {
+    assert.deepEqual(contactLine({ way: "instagram", value }), { line: "@alex.runs on Instagram" }, value);
+  }
+  assert.deepEqual(contactLine({ way: "phone", value: "(773) 555-0123" }), { line: "(773) 555-0123 (call or text)" });
+  assert.deepEqual(contactLine({ way: "phone", value: "+44 20 7946 0958" }), { line: "+44 20 7946 0958 (call or text)" });
+  assert.deepEqual(contactLine({ way: "email", value: " alex@uchicago.edu " }), { line: "alex@uchicago.edu" });
+  assert.deepEqual(contactLine({ way: "other", value: "Snapchat: alex.runs" }), { line: "Snapchat: alex.runs" });
+  assert.deepEqual(contactLine({ way: "other", value: "whatsapp +1 773 555 0123" }), { line: "whatsapp +1 773 555 0123" });
+});
+
+test("a stored contact reads back into its parts, and old unusable ones are recognised", () => {
+  for (const c of [{ way: "instagram", value: "alex.runs" }, { way: "phone", value: "773 555 0123" }, { way: "email", value: "alex@uchicago.edu" }, { way: "other", value: "Snapchat: alex.runs" }]) {
+    const made = contactLine(c);
+    assert.ok("line" in made);
+    assert.deepEqual(parseContact(made.line), c);
+    assert.equal(contactWorks(made.line), true);
+  }
+  // Lines from the old free-text box.
+  assert.equal(contactWorks("@alex.runs on Instagram"), true);
+  assert.equal(contactWorks("sam.e2e@example.com"), true);
+  assert.equal(contactWorks("773-555-0123"), true);
+  assert.equal(contactWorks("insta: sam_g"), true);
+  assert.equal(contactWorks("instagram"), false);
+  assert.equal(contactWorks("phone number"), false);
+  assert.equal(contactWorks(""), false);
+  assert.deepEqual(parseContact(""), { way: "", value: "" });
+});
+
+test("a contact that can be tapped goes somewhere", () => {
+  assert.deepEqual(contactLink("@alex.runs on Instagram"), { href: "https://instagram.com/alex.runs", label: "Open Instagram" });
+  assert.deepEqual(contactLink("+1 (773) 555-0123 (call or text)"), { href: "sms:+17735550123", label: "Send a text" });
+  assert.deepEqual(contactLink("alex@uchicago.edu"), { href: "mailto:alex@uchicago.edu", label: "Write an email" });
+  assert.equal(contactLink("Snapchat: alex.runs"), null);
+  assert.equal(contactLink("instagram"), null);
 });
